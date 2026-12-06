@@ -185,12 +185,7 @@
           <span v-if="!isCompact">Galeri Foto</span>
         </RouterLink>
 
-        <template
-          v-if="
-            activeRole === 'admin' ||
-            activeRole === 'superadmin'
-          "
-        >
+        <template v-if="canOpenAdminArea">
           <div
             v-if="!isCompact"
             class="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-2 pt-3 pb-0.5"
@@ -241,7 +236,7 @@
           </RouterLink>
         </template>
 
-        <template v-if="activeRole === 'superadmin'">
+        <template v-if="canOpenSuperAdminArea">
           <div
             v-if="!isCompact"
             class="text-[10px] font-bold text-gray-400 uppercase tracking-wider px-2 pt-3 pb-0.5"
@@ -475,9 +470,10 @@
 
         <button
           type="button"
-          @click.stop="logout"
+          @click.stop="logoutUser"
           class="p-1.5 text-gray-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition-colors cursor-pointer"
-          title="Keluar ke Landing Page"
+          title="Keluar"
+          aria-label="Keluar"
         >
           <svg
             class="w-4 h-4"
@@ -520,9 +516,10 @@
 
         <button
           type="button"
-          @click.stop="logout"
+          @click.stop="logoutUser"
           class="w-8 h-8 rounded-xl text-gray-400 hover:text-red-600 hover:bg-red-50 flex items-center justify-center transition-colors cursor-pointer"
           title="Keluar"
+          aria-label="Keluar"
         >
           <svg
             class="w-4 h-4"
@@ -545,8 +542,12 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { useRouter, useRoute, RouterLink } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import BrandLogo from '@/components/common/Layout/Landing-Page-Public/BrandLogo.vue'
+import { ACCESS, ROLE_LABEL } from '@/config/authConfig.js'
+import { getUserRole } from '@/utils/authToken.js'
+import { logoutUser } from '@/utils/authApi.js'
+import { useCurrentUser } from '@/utils/useCurrentUser.js'
 const openChatAndClose = () => {
   emit('openChat')
   isMobileOpen.value = false
@@ -557,27 +558,12 @@ const isMobileOpen = defineModel('isMobileOpen', {
 })
 const emit = defineEmits(['openChat'])
 
-const router = useRouter()
-const route = useRoute()
-
-const activeRole = computed(() => {
-  const path = route.path
-  if (
-    path.startsWith('/superadmin') ||
-    path === '/role' ||
-    path === '/manajemen-akun' ||
-    path === '/paket-view' ||
-    path === '/management-paket' ||
-    path === '/riwayat' ||
-    path === '/editor'
-  ) {
-    return 'superadmin'
-  }
-  if (path.startsWith('/admin') || path === '/editor') {
-    return 'admin'
-  }
-  return 'member'
-})
+// Role dibaca dari token login, menu ditampilkan sesuai daftar di authConfig
+const activeRole = getUserRole()
+const canOpenAdminArea =
+  ACCESS.ADMIN_AREA.includes(activeRole)
+const canOpenSuperAdminArea =
+  ACCESS.SUPER_ADMIN_AREA.includes(activeRole)
 const isFullscreen = ref(false)
 const isCollapsed = ref(false)
 
@@ -618,31 +604,29 @@ onUnmounted(() => {
   )
 })
 
-const profiles = {
-  member: {
-    name: 'Ruben Sleepy',
-    roleLabel: 'Member Studio',
-    avatar: 'SR',
-  },
-  admin: {
-    name: 'Admin Ruben',
-    roleLabel: 'Administrator',
-    avatar: 'AR',
-  },
-  superadmin: {
-    name: 'Virza Super',
-    roleLabel: 'Super Admin',
-    avatar: 'VS',
-  },
+// Profil diambil dari GET /auth/me
+const { user, loading: profileLoading } = useCurrentUser()
+
+// "Ruben Sleepy" → "RS"
+function getInitials(name) {
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0].toUpperCase())
+    .join('')
 }
 
 const currentProfile = computed(() => {
-  return profiles[activeRole.value] || profiles.member
+  const name = profileLoading.value
+    ? 'Memuat...'
+    : user.value?.name || 'Pengguna'
+  return {
+    name,
+    avatar: profileLoading.value ? '' : getInitials(name),
+    roleLabel: ROLE_LABEL[activeRole] ?? activeRole ?? '',
+  }
 })
-
-const logout = () => {
-  router.push('/')
-}
 </script>
 
 <style scoped>
