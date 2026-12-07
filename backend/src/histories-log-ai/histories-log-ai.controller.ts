@@ -1,8 +1,20 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+} from '@nestjs/common';
 import { HistoriesLogAiService } from './histories-log-ai.service.js';
 import { CreateHistoriesLogAiDto } from './dto/create-histories-log-ai.dto.js';
 import { UpdateHistoriesLogAiDto } from './dto/update-histories-log-ai.dto.js';
+import { Roles } from '../auth/decorators/roles.decorator.js';
+import { ROLE } from '../auth/constants/roles.constant.js';
 
+// Semua endpoint riwayat AI hanya untuk superadmin
+@Roles(ROLE.SUPER_ADMIN)
 @Controller('histories-log-ai')
 export class HistoriesLogAiController {
   constructor(private readonly historiesLogAiService: HistoriesLogAiService) {}
@@ -23,7 +35,10 @@ export class HistoriesLogAiController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() updateHistoriesLogAiDto: UpdateHistoriesLogAiDto) {
+  update(
+    @Param('id') id: string,
+    @Body() updateHistoriesLogAiDto: UpdateHistoriesLogAiDto,
+  ) {
     return this.historiesLogAiService.update(+id, updateHistoriesLogAiDto);
   }
 

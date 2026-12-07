@@ -11,6 +11,12 @@ import PhotoboothGuest from '@/views/Guest/PhotoboothGuest.vue'
 import PhotoboothMember from '@/views/Member/PhotoboothMember.vue'
 import EditorView from '@/views/EditorView.vue'
 import GaleriView from '@/views/Member/GaleriView.vue'
+import { ACCESS } from '@/config/authConfig.js'
+import { authGuard } from './authGuard.js'
+
+// meta.guestOnly    → hanya untuk yang belum login (login/register)
+// meta.requiresAuth → wajib login, semua role boleh
+// meta.roles        → wajib login dan role harus ada di daftar ini
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -40,6 +46,7 @@ const router = createRouter({
       name: 'login',
       component: () =>
         import('../views/Auth/LoginView.vue'),
+      meta: { guestOnly: true },
     },
     {
       path: '/photobooth/guest',
@@ -55,11 +62,13 @@ const router = createRouter({
           path: 'member',
           name: 'photobooth-member',
           component: PhotoboothMember,
+          meta: { requiresAuth: true },
         },
         {
           path: 'editor',
           name: 'editor-view',
           component: EditorView,
+          meta: { roles: ACCESS.ADMIN_AREA },
         },
         {
           path: 'user',
@@ -70,39 +79,43 @@ const router = createRouter({
           path: 'admin',
           name: 'photobooth-admin',
           component: PhotoboothMember,
+          meta: { roles: ACCESS.ADMIN_AREA },
         },
         {
           path: 'superadmin',
           name: 'photobooth-superadmin',
           component: ManajemenAkunView,
+          meta: { roles: ACCESS.SUPER_ADMIN_AREA },
         },
         {
-          path: 'galeri',
-          name: 'galeri-foto',
-          component: () =>
-            import('@/views/Member/GaleriView.vue'),
+          path: 'role',
+          component: RoleView,
+          meta: { roles: ACCESS.SUPER_ADMIN_AREA },
         },
-        { path: 'role', component: RoleView },
         {
           path: 'management-paket',
           name: 'management-paket',
           component: ManagementPaketView,
+          meta: { roles: ACCESS.SUPER_ADMIN_AREA },
         },
         {
           path: 'manajemen-akun',
           name: 'manajemen-akun',
           component: ManajemenAkunView,
+          meta: { roles: ACCESS.SUPER_ADMIN_AREA },
         },
         {
           path: 'riwayat',
           name: 'riwayat-log-ai',
           component: HistoryLogView,
+          meta: { roles: ACCESS.SUPER_ADMIN_AREA },
         },
-
         {
+          // Guest yang membuka galeri diarahkan ke halaman login
           path: 'galeri',
           name: 'galeri-foto',
           component: GaleriView,
+          meta: { requiresAuth: true },
         },
       ],
     },
@@ -111,6 +124,7 @@ const router = createRouter({
       name: 'register',
       component: () =>
         import('../views/Auth/RegisterView.vue'),
+      meta: { guestOnly: true },
     },
     {
       path: '/capture',
@@ -119,5 +133,7 @@ const router = createRouter({
     },
   ],
 })
+
+router.beforeEach(authGuard)
 
 export default router

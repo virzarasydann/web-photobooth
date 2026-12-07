@@ -9,6 +9,7 @@ import { UsersModule } from './users/users.module.js';
 import { GalleriesModule } from './galleries/galleries.module.js';
 import { Package } from './package/entities/package.entity.js';
 import { PackageModule } from './package/package.module.js';
+import { AuthModule } from './auth/auth.module.js';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
@@ -19,6 +20,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     UsersModule,
     GalleriesModule,
     PackageModule,
+    AuthModule,
     Package,
   ],
   controllers: [AppController],

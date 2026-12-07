@@ -1,0 +1,39 @@
+import {
+  type ExecutionContext,
+  Inject,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
+import { AuthGuard } from '@nestjs/passport';
+import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
+
+// Dipasang global di AuthModule: semua endpoint wajib token,
+// kecuali yang diberi @Public().
+@Injectable()
+export class JwtAuthGuard extends AuthGuard('jwt') {
+  constructor(@Inject(Reflector) private readonly reflector: Reflector) {
+    super();
+  }
+
+  canActivate(context: ExecutionContext) {
+    const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (isPublic) {
+      return true;
+    }
+    return super.canActivate(context);
+  }
+
+  // Token tidak ada, salah, atau kedaluwarsa → 401 dengan pesan yang jelas.
+  handleRequest<TUser>(error: unknown, user: TUser | false): TUser {
+    if (error || !user) {
+      throw new UnauthorizedException(
+        'Sesi tidak valid atau sudah berakhir, silakan login kembali',
+      );
+    }
+    return user;
+  }
+}

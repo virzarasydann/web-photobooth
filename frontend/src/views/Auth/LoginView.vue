@@ -1,192 +1,144 @@
 <script setup>
-import { onMounted, ref } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { computed, reactive } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import AuthPageLayout from '@/components/common/Auth/AuthPageLayout.vue'
+import AuthInput from '@/components/common/Auth/AuthInput.vue'
+import AuthAlert from '@/components/common/Auth/AuthAlert.vue'
+import AuthSubmitButton from '@/components/common/Auth/AuthSubmitButton.vue'
+import { loginUser } from '@/utils/authApi.js'
+import {
+  getHomeByRole,
+  saveToken,
+} from '@/utils/authToken.js'
+import { useFormSubmit } from '@/utils/useFormSubmit.js'
+import { canAccessRoute } from '@/router/authGuard.js'
+import { LOGIN_MESSAGES } from '@/config/authConfig.js'
 
 const router = useRouter()
+const route = useRoute()
 
-const Email = ref('')
-const password = ref('')
-const showPassword = ref(false)
-const loading = ref(false)
-const error = ref('')
-const ready = ref(false)
+const form = reactive({ email: '', password: '' })
+const { loading, errorMessage, submit } = useFormSubmit()
 
-onMounted(() => {
-  requestAnimationFrame(() => {
-    ready.value = true
-  })
+// Error login lebih diutamakan daripada pesan dari ?pesan=...
+const alert = computed(() => {
+  if (errorMessage.value) {
+    return { text: errorMessage.value, variant: 'error' }
+  }
+  return (
+    LOGIN_MESSAGES[route.query.pesan] ?? {
+      text: '',
+      variant: 'error',
+    }
+  )
 })
 
-const inputClass =
-  'w-full rounded-[0.9rem] border-2 border-transparent bg-[#d9d9d9] px-4 py-3 text-[0.9rem] text-[#111] outline-none transition-all duration-200 placeholder:text-[#7a7a7a] focus:border-[#fcc453] focus:bg-white focus:shadow-[0_0_0_4px_rgba(252,196,83,0.35)]'
+// Kembali ke halaman yang tadi dituju (kalau role-nya boleh),
+// kalau tidak ada → halaman utama sesuai role.
+function getRedirectTarget(role) {
+  const redirect = route.query.redirect
+  const isInternalPath =
+    typeof redirect === 'string' &&
+    redirect.startsWith('/') &&
+    !redirect.startsWith('//')
 
-async function submit() {
-  error.value = ''
-  if (!Email.value.trim() || !password.value) {
-    error.value = 'Email dan password wajib diisi.'
+  if (isInternalPath) {
+    const target = router.resolve(redirect)
+    if (
+      target.matched.length &&
+      canAccessRoute(target, role)
+    ) {
+      return target.fullPath
+    }
+  }
+  return getHomeByRole(role)
+}
+
+async function handleLogin() {
+  if (!form.email.trim() || !form.password) {
+    errorMessage.value = 'Email dan password wajib diisi.'
     return
   }
-  loading.value = true
 
-  await new Promise((resolve) => setTimeout(resolve, 800))
-  loading.value = false
-  router.push('/')
+  await submit(async () => {
+    const result = await loginUser({
+      email: form.email.trim(),
+      password: form.password,
+    })
+    saveToken(result.access_token)
+    await router.replace(
+      getRedirectTarget(result.user.role),
+    )
+  })
 }
 </script>
 
 <template>
-  <div
-    class="grid min-h-svh grid-cols-1 font-['Poppins',sans-serif] md:grid-cols-2"
-  >
-    <section
-      class="relative flex flex-col justify-center bg-[#cccccc] px-8 pt-16 pb-10 text-center transition-all duration-700 ease-out md:px-12 md:py-16 md:text-start min-[75rem]:px-20"
-      :class="
-        ready
-          ? 'translate-y-0 opacity-100'
-          : '-translate-y-3 opacity-0'
-      "
+  <AuthPageLayout>
+    <form
+      class="mx-auto w-full max-w-[24rem] md:mx-0"
+      novalidate
+      @submit.prevent="handleLogin"
     >
-      <RouterLink
-        to="/"
-        class="absolute top-5 left-6 text-[0.8rem] font-medium text-[#2f5440] no-underline transition-opacity duration-200 hover:opacity-70"
+      <p
+        class="mb-2 text-[0.95rem] font-medium md:text-[1.05rem]"
       >
-        &larr; Beranda
-      </RouterLink>
-
-      <div class="mx-auto w-full max-w-[26rem] md:mx-0">
-        <p
-          class="mb-4 text-[0.95rem] font-medium text-[#2f5440] md:mb-6 md:text-[1.05rem]"
-        >
-          Ruang Kenangan Anda
-        </p>
-        <h1
-          class="m-0 text-[clamp(2rem,5vw,3rem)] leading-[1.15] font-bold text-black"
-        >
-          Simpan Setiap
-          <span
-            class="mt-1 block font-['Pacifico',cursive] font-normal"
-          >
-            Cerita Ajaib.
-          </span>
-        </h1>
-        <p
-          class="mx-auto mt-4 max-w-[20rem] text-[0.9rem] leading-[1.5] font-medium text-[#2f5440] md:mx-0 md:mt-6 md:text-[1rem]"
-        >
-          Masuk untuk akses template lebih luas, mengatur
-          sesi dan banyak hal.
-        </p>
-      </div>
-    </section>
-
-    <section
-      class="flex flex-col justify-center bg-[#2F523E] px-8 py-10 text-white transition-all duration-700 ease-out md:px-12 md:py-16 min-[75rem]:px-20"
-      :class="
-        ready
-          ? 'translate-y-0 opacity-100'
-          : 'translate-y-3 opacity-0'
-      "
-    >
-      <form
-        class="mx-auto w-full max-w-[24rem] md:mx-0"
-        novalidate
-        @submit.prevent="submit"
+        Selamat Datang Kembali
+      </p>
+      <h2
+        class="m-0 text-[clamp(1.75rem,4vw,2.25rem)] leading-[1.2] font-medium"
       >
-        <p
-          class="mb-2 text-[0.95rem] font-medium md:text-[1.05rem]"
+        Masuk Ke
+        <span
+          class="font-['Pacifico',cursive] font-normal whitespace-nowrap"
         >
-          Selamat Datang Kembali
-        </p>
-        <h2
-          class="m-0 text-[clamp(1.75rem,4vw,2.25rem)] leading-[1.2] font-medium"
-        >
-          Masuk Ke
-          <span
-            class="font-['Pacifico',cursive] font-normal whitespace-nowrap"
-          >
-            Dunia Anda
-          </span>
-        </h2>
-        <p
-          class="mt-2 mb-6 max-w-[16rem] text-[0.8rem] leading-[1.4]"
-        >
-          Masukkan detail akun anda untuk melanjutkan
-          cerita.
-        </p>
+          Dunia Anda
+        </span>
+      </h2>
+      <p
+        class="mt-2 mb-6 max-w-[16rem] text-[0.8rem] leading-[1.4]"
+      >
+        Masukkan detail akun anda untuk melanjutkan cerita.
+      </p>
 
-        <label
-          for="Email"
-          class="mb-1 block text-[0.8rem] font-medium"
+      <AuthInput
+        id="email"
+        v-model="form.email"
+        label="Email"
+        type="email"
+        autocomplete="email"
+        placeholder="Masukkan Email"
+      />
+
+      <AuthInput
+        id="password"
+        v-model="form.password"
+        class="mt-4"
+        label="Password"
+        type="password"
+        autocomplete="current-password"
+        placeholder="Masukkan Password"
+      />
+
+      <AuthAlert
+        :message="alert.text"
+        :variant="alert.variant"
+      />
+
+      <AuthSubmitButton
+        label="Masuk Sekarang"
+        :loading="loading"
+      />
+
+      <p class="mt-6 mb-0 text-center text-[0.75rem]">
+        Belum memiliki akun?
+        <RouterLink
+          to="/register"
+          class="font-semibold text-white underline-offset-2 transition-opacity duration-200 hover:underline hover:opacity-80"
         >
-          Email
-        </label>
-        <input
-          id="Email"
-          v-model="Email"
-          type="text"
-          autocomplete="Email"
-          placeholder="Masukkan Email"
-          :class="inputClass"
-        />
-
-        <label
-          for="password"
-          class="mt-4 mb-1 block text-[0.8rem] font-medium"
-        >
-          Password
-        </label>
-        <div class="relative">
-          <input
-            id="password"
-            v-model="password"
-            :type="showPassword ? 'text' : 'password'"
-            autocomplete="current-password"
-            placeholder="Masukkan Password"
-            :class="[inputClass, 'pr-16']"
-          />
-          <button
-            type="button"
-            class="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-md px-2 py-1 text-[0.75rem] font-medium text-[#555] transition-colors duration-200 hover:text-black"
-            :aria-label="
-              showPassword
-                ? 'Sembunyikan password'
-                : 'Tampilkan password'
-            "
-            @click="showPassword = !showPassword"
-          >
-            {{ showPassword ? 'Tutup' : 'Lihat' }}
-          </button>
-        </div>
-
-        <p
-          class="mt-3 min-h-[1.25rem] text-[0.8rem] font-medium text-white transition-opacity duration-200"
-          :class="error ? 'opacity-100' : 'opacity-0'"
-          role="alert"
-        >
-          {{ error }}
-        </p>
-
-        <div class="mt-3 text-center">
-          <button
-            type="submit"
-            :disabled="loading"
-            class="inline-flex h-12 min-w-[11rem] cursor-pointer items-center justify-center rounded-[0.9rem] border-0 bg-[#fcc453] px-8 text-[0.95rem] font-medium text-black shadow-[0_4px_10px_rgba(0,0,0,0.2)] transition-all duration-200 ease-[ease] hover:-translate-y-0.5 hover:shadow-[0_8px_16px_rgba(0,0,0,0.25)] active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0"
-          >
-            {{
-              loading ? 'Memproses...' : 'Masuk Sekarang'
-            }}
-          </button>
-        </div>
-
-        <p class="mt-6 mb-0 text-center text-[0.75rem]">
-          Belum memiliki akun?
-          <RouterLink
-            to="/register"
-            class="font-semibold text-white underline-offset-2 transition-opacity duration-200 hover:underline hover:opacity-80"
-          >
-            Daftar gratis
-          </RouterLink>
-        </p>
-      </form>
-    </section>
-  </div>
+          Daftar gratis
+        </RouterLink>
+      </p>
+    </form>
+  </AuthPageLayout>
 </template>

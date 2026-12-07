@@ -25,7 +25,7 @@ export class CreateUserDto {
     password: string;
 
     @IsOptional()
-    //@IsUUID('4', { message: 'idRole harus berupa UUID yang valid' })
+    @IsUUID('4', { message: 'idRole harus berupa UUID yang valid' })
     idRole?: string;
 
     //@IsOptional()
