@@ -81,9 +81,13 @@
         <div class="photobooth-col-right lg:col-span-5 xl:col-span-4 2xl:col-span-4 min-h-0 lg:h-full lg:pl-6 xl:pl-10 border-t border-[#DCE7E8] pt-5 lg:pt-0 lg:border-t-0">
           <TemplatePhoto
             :daftarFoto="daftarFoto"
+            :daftarTemplate="daftarTemplate"
             :templateAktif="templateAktif"
+            :sedangMemuatTemplate="sedangMemuatTemplate"
+            :errorTemplate="errorTemplate"
             :retakeIndex="retakeIndex"
             @pilihTemplate="gantiTemplate"
+            @muatUlangTemplate="muatTemplate"
             @reset="resetFoto"
             @pilihSlot="pilihSlot"
           />
@@ -168,7 +172,7 @@
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import BrandLogo from '@/components/common/Layout/Landing-Page-Public/BrandLogo.vue'
-import TemplateJson from '@/config/DataSource/template-photo.json'
+import { fetchTemplates } from '@/utils/templatesApi.js'
 import { usePhotoboothAudioStore } from '@/stores/photoboothAudio.js'
 import LiveCamera from './LiveCamera.vue'
 import TemplatePhoto from './TemplatePhoto.vue'
@@ -183,12 +187,38 @@ const props = defineProps({
 const router = useRouter()
 const audioStore = usePhotoboothAudioStore()
 const daftarFoto = ref([])
+const daftarTemplate = ref([])
+const sedangMemuatTemplate = ref(true)
+const errorTemplate = ref('')
 const isFullscreen = ref(false)
 const modalKeluar = ref(false)
-const templateAktif = ref(TemplateJson[0] || null)
+const templateAktif = ref(null)
 const retakeIndex = ref(null)
 const kameraError = ref(null)
 const kameraSiap = ref(false)
+
+const muatTemplate = async () => {
+  sedangMemuatTemplate.value = true
+  errorTemplate.value = ''
+  try {
+    const list = await fetchTemplates()
+    daftarTemplate.value = list
+    if (
+      !templateAktif.value ||
+      !list.some((item) => item.id === templateAktif.value.id)
+    ) {
+      templateAktif.value = list[0] || null
+    }
+  } catch (err) {
+    daftarTemplate.value = []
+    templateAktif.value = null
+    errorTemplate.value =
+      err?.message ||
+      'Gagal memuat daftar template dari server. Periksa koneksi lalu coba lagi.'
+  } finally {
+    sedangMemuatTemplate.value = false
+  }
+}
 
 const tanganiErrorKamera = (err) => {
   kameraError.value = err
@@ -218,6 +248,7 @@ const updateFullscreen = () => {
 
 onMounted(() => {
   document.addEventListener('fullscreenchange', updateFullscreen)
+  muatTemplate()
 })
 
 onUnmounted(() => {
@@ -256,6 +287,7 @@ const resetFoto = () => {
 const gantiTemplate = (tmpl) => {
   templateAktif.value = tmpl
   daftarFoto.value = []
+  retakeIndex.value = null
 }
 
 const kembali = () => {

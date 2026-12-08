@@ -10,10 +10,12 @@ async function bootstrap() {
   app.enableCors();
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
 
-  // Pastikan folder penyimpanan uploads/galleries tersedia
-  const uploadsDir = join(process.cwd(), 'uploads', 'galleries');
-  if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
+  // Pastikan folder penyimpanan uploads/galleries dan uploads/templates tersedia
+  for (const subdir of ['galleries', 'templates']) {
+    const dir = join(process.cwd(), 'uploads', subdir);
+    if (!fs.existsSync(dir)) {
+      fs.mkdirSync(dir, { recursive: true });
+    }
   }
 
   // Sajikan folder static uploads untuk akses via HTTP/Frontend

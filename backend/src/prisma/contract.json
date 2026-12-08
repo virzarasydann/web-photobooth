@@ -12,12 +12,20 @@
       "model": "HistoriesLogAi",
       "namespace": "public"
     },
+    "menus": {
+      "model": "Menus",
+      "namespace": "public"
+    },
     "package": {
       "model": "Package",
       "namespace": "public"
     },
     "playing_with_neon": {
       "model": "PlayingWithNeon",
+      "namespace": "public"
+    },
+    "role_menus": {
+      "model": "RoleMenus",
       "namespace": "public"
     },
     "roles": {
@@ -228,6 +236,190 @@
               "table": "histories_log_ai"
             }
           },
+          "Menus": {
+            "fields": {
+              "activePaths": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "badgeText": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 20
+                  }
+                }
+              },
+              "badgeVariant": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 20
+                  }
+                }
+              },
+              "code": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 50
+                  }
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 6
+                  }
+                }
+              },
+              "icon": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 50
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "isActive": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "label": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 50
+                  }
+                }
+              },
+              "path": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 100
+                  }
+                }
+              },
+              "section": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 20
+                  }
+                }
+              },
+              "sortOrder": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/int4@1",
+                  "kind": "scalar"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 6
+                  }
+                }
+              }
+            },
+            "relations": {
+              "roleMenus": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "idMenu"
+                  ]
+                },
+                "to": {
+                  "model": "RoleMenus",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "activePaths": {
+                  "column": "active_paths"
+                },
+                "badgeText": {
+                  "column": "badge_text"
+                },
+                "badgeVariant": {
+                  "column": "badge_variant"
+                },
+                "code": {
+                  "column": "code"
+                },
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "icon": {
+                  "column": "icon"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "isActive": {
+                  "column": "is_active"
+                },
+                "label": {
+                  "column": "label"
+                },
+                "path": {
+                  "column": "path"
+                },
+                "section": {
+                  "column": "section"
+                },
+                "sortOrder": {
+                  "column": "sort_order"
+                },
+                "updatedAt": {
+                  "column": "updated_at"
+                }
+              },
+              "namespaceId": "public",
+              "table": "menus"
+            }
+          },
           "Package": {
             "fields": {
               "catatan": {
@@ -369,6 +561,70 @@
               "table": "playing_with_neon"
             }
           },
+          "RoleMenus": {
+            "fields": {
+              "idMenu": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "idRole": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "menus": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "idMenu"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Menus",
+                  "namespace": "public"
+                }
+              },
+              "roles": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "idRole"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Roles",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "idMenu": {
+                  "column": "id_menu"
+                },
+                "idRole": {
+                  "column": "id_role"
+                }
+              },
+              "namespaceId": "public",
+              "table": "role_menus"
+            }
+          },
           "Roles": {
             "fields": {
               "createdAt": {
@@ -420,6 +676,21 @@
               }
             },
             "relations": {
+              "roleMenus": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "idRole"
+                  ]
+                },
+                "to": {
+                  "model": "RoleMenus",
+                  "namespace": "public"
+                }
+              },
               "users": {
                 "cardinality": "1:N",
                 "on": {
@@ -460,6 +731,16 @@
           },
           "Templates": {
             "fields": {
+              "accessLevel": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 20
+                  }
+                }
+              },
               "backgroundUrl": {
                 "nullable": true,
                 "type": {
@@ -491,6 +772,13 @@
                   "kind": "scalar"
                 }
               },
+              "isOverlay": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
               "name": {
                 "nullable": true,
                 "type": {
@@ -499,6 +787,13 @@
                   "typeParams": {
                     "length": 20
                   }
+                }
+              },
+              "ownerId": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
                 }
               },
               "slot": {
@@ -513,6 +808,16 @@
                 "type": {
                   "codecId": "pg/json@1",
                   "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 20
+                  }
                 }
               },
               "updatedAt": {
@@ -541,10 +846,29 @@
                   "model": "Galleries",
                   "namespace": "public"
                 }
+              },
+              "owner": {
+                "cardinality": "N:1",
+                "nullable": true,
+                "on": {
+                  "localFields": [
+                    "ownerId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "Users",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
               "fields": {
+                "accessLevel": {
+                  "column": "access_level"
+                },
                 "backgroundUrl": {
                   "column": "background_url"
                 },
@@ -557,14 +881,23 @@
                 "id": {
                   "column": "id"
                 },
+                "isOverlay": {
+                  "column": "is_overlay"
+                },
                 "name": {
                   "column": "name"
+                },
+                "ownerId": {
+                  "column": "owner_id"
                 },
                 "slot": {
                   "column": "slot"
                 },
                 "slotConfigs": {
                   "column": "slot_configs"
+                },
+                "status": {
+                  "column": "status"
                 },
                 "updatedAt": {
                   "column": "updated_at"
@@ -688,6 +1021,21 @@
                   "model": "Roles",
                   "namespace": "public"
                 }
+              },
+              "templates": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "ownerId"
+                  ]
+                },
+                "to": {
+                  "model": "Templates",
+                  "namespace": "public"
+                }
               }
             },
             "storage": {
@@ -729,6 +1077,12 @@
     "namespaces": {
       "public": {
         "entries": {
+          "extension": {
+            "pgcrypto": {
+              "kind": "extension",
+              "name": "pgcrypto"
+            }
+          },
           "native_enum": {
             "status_data": {
               "kind": "postgres-enum",
@@ -923,6 +1277,156 @@
               },
               "uniques": []
             },
+            "menus": {
+              "checks": [
+                {
+                  "expression": "(jsonb_typeof(active_paths) = 'array'::text)",
+                  "name": "menus_active_paths_check"
+                },
+                {
+                  "expression": "((path)::text ~~ '/%'::text)",
+                  "name": "menus_path_check"
+                },
+                {
+                  "expression": "((section)::text = ANY ((ARRAY['utama'::character varying, 'admin'::character varying, 'superadmin'::character varying])::text[]))",
+                  "name": "menus_section_check"
+                }
+              ],
+              "columns": {
+                "active_paths": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "default": {
+                    "kind": "literal",
+                    "value": []
+                  },
+                  "nullable": false
+                },
+                "badge_text": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": true,
+                  "typeParams": {
+                    "length": 20
+                  }
+                },
+                "badge_variant": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": true,
+                  "typeParams": {
+                    "length": 20
+                  }
+                },
+                "code": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 50
+                  }
+                },
+                "created_at": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 6
+                  }
+                },
+                "icon": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 50
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "default": {
+                    "expression": "gen_random_uuid()",
+                    "kind": "function"
+                  },
+                  "nullable": false
+                },
+                "is_active": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
+                },
+                "label": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 50
+                  }
+                },
+                "path": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 100
+                  }
+                },
+                "section": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 20
+                  }
+                },
+                "sort_order": {
+                  "codecId": "pg/int4@1",
+                  "dataType": "pg/int4",
+                  "default": {
+                    "kind": "literal",
+                    "value": 0
+                  },
+                  "nullable": false
+                },
+                "updated_at": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 6
+                  }
+                }
+              },
+              "foreignKeys": [],
+              "indexes": [],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ],
+                "name": "menus_pkey"
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "code"
+                  ],
+                  "name": "menus_code_key"
+                }
+              ]
+            },
             "package": {
               "checks": [
                 {
@@ -1041,6 +1545,81 @@
               },
               "uniques": []
             },
+            "role_menus": {
+              "columns": {
+                "id_menu": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "id_role": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "role_menus_id_menu_idx"
+                  },
+                  "name": "role_menus_id_menu_fkey",
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "id_menu"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "role_menus"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "menus"
+                  }
+                },
+                {
+                  "index": {
+                    "primaryKey": true
+                  },
+                  "name": "role_menus_id_role_fkey",
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "id_role"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "role_menus"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "roles"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "id_menu"
+                  ],
+                  "name": "role_menus_id_menu_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id_role",
+                  "id_menu"
+                ],
+                "name": "role_menus_pkey"
+              },
+              "uniques": []
+            },
             "roles": {
               "columns": {
                 "created_at": {
@@ -1110,7 +1689,29 @@
               "uniques": []
             },
             "templates": {
+              "checks": [
+                {
+                  "expression": "((access_level)::text = ANY ((ARRAY['guest'::character varying, 'user'::character varying])::text[]))",
+                  "name": "templates_access_user_check"
+                },
+                {
+                  "expression": "((status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying, 'disabled'::character varying])::text[]))",
+                  "name": "templates_status_check"
+                }
+              ],
               "columns": {
+                "access_level": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "default": {
+                    "kind": "literal",
+                    "value": "user"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 20
+                  }
+                },
                 "background_url": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -1142,6 +1743,15 @@
                   },
                   "nullable": false
                 },
+                "is_overlay": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
+                },
                 "name": {
                   "codecId": "sql/varchar@1",
                   "dataType": "pg/varchar",
@@ -1149,6 +1759,11 @@
                   "typeParams": {
                     "length": 20
                   }
+                },
+                "owner_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
                 },
                 "slot": {
                   "codecId": "pg/int4@1",
@@ -1159,6 +1774,18 @@
                   "codecId": "pg/json@1",
                   "dataType": "pg/json",
                   "nullable": true
+                },
+                "status": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "default": {
+                    "kind": "literal",
+                    "value": "draft"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 20
+                  }
                 },
                 "updated_at": {
                   "codecId": "pg/timestamp-date@1",
@@ -1173,8 +1800,46 @@
                   }
                 }
               },
-              "foreignKeys": [],
-              "indexes": [],
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "templates_owner_id_idx"
+                  },
+                  "name": "templates_owner_id_fk",
+                  "onDelete": "setNull",
+                  "source": {
+                    "columns": [
+                      "owner_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "templates"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "owner_id"
+                  ],
+                  "name": "templates_owner_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "status",
+                    "access_level"
+                  ],
+                  "name": "templates_status_access_user_idx",
+                  "unique": false
+                }
+              ],
               "primaryKey": {
                 "columns": [
                   "id"
@@ -1297,7 +1962,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "fd04438f400c43073c48ab3773bdabe8a1aae92fb9a7765b042a8322ba806243"
+    "storageHash": "9d29d9c240cb7a773ea448d43b930d14ed01ae5900319b3e47f5415bc1eb5b3e"
   },
   "capabilities": {
     "postgres": {

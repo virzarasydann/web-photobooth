@@ -4,6 +4,7 @@ import Test from '../components/test.vue'
 import AuthenticatedRoleLayout from '@/layouts/AuthenticatedRoleLayout.vue'
 import RoleView from '../views/SuperAdmin/RoleView.vue'
 import ManajemenAkunView from '../views/SuperAdmin/ManajemenAkunView.vue'
+import ManajemenMenuView from '../views/SuperAdmin/ManajemenMenuView.vue'
 
 import HistoryLogView from '../views/SuperAdmin/HistoryLogView.vue'
 import ManagementPaketView from '../views/SuperAdmin/ManagementPaketView.vue'
@@ -35,6 +36,7 @@ const router = createRouter({
       path: '/test',
       name: 'test',
       component: Test,
+      meta: { requiresAuth: true },
     },
     {
       path: '/about',
@@ -74,6 +76,7 @@ const router = createRouter({
           path: 'user',
           name: 'photobooth-user',
           redirect: '/member',
+          meta: { requiresAuth: true },
         },
         {
           path: 'admin',
@@ -111,6 +114,12 @@ const router = createRouter({
           meta: { roles: ACCESS.SUPER_ADMIN_AREA },
         },
         {
+          path: 'manajemen-menu',
+          name: 'manajemen-menu',
+          component: ManajemenMenuView,
+          meta: { roles: ACCESS.SUPER_ADMIN_AREA },
+        },
+        {
           // Guest yang membuka galeri diarahkan ke halaman login
           path: 'galeri',
           name: 'galeri-foto',
@@ -130,6 +139,7 @@ const router = createRouter({
       path: '/capture',
       name: 'capture',
       component: () => import('../views/CaptureView.vue'),
+      meta: { requiresAuth: true },
     },
   ],
 })

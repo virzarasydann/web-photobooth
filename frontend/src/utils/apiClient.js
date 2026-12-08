@@ -3,8 +3,8 @@ import { getToken, removeToken } from './authToken.js'
 
 // Semua request ke backend lewat file ini: header Authorization,
 // parsing JSON, dan pesan error ditangani di satu tempat.
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
+export const API_BASE_URL =
+  import.meta.env?.VITE_API_BASE_URL ||
   'http://localhost:3000'
 
 const STATUS_MESSAGES = {
@@ -48,17 +48,22 @@ export async function apiRequest(
   path,
   { method = 'GET', body, auth = true } = {},
 ) {
+  const isFormData =
+    typeof FormData !== 'undefined' &&
+    body instanceof FormData
   const token = auth ? getToken() : null
   const options = {
     method,
-    headers: { 'Content-Type': 'application/json' },
+    headers: isFormData
+      ? {}
+      : { 'Content-Type': 'application/json' },
   }
   if (token) {
     options.headers.Authorization = `Bearer ${token}`
   }
   // Body hanya dikirim kalau ada (request GET tidak boleh punya body)
-  if (body) {
-    options.body = JSON.stringify(body)
+  if (body !== undefined && body !== null) {
+    options.body = isFormData ? body : JSON.stringify(body)
   }
 
   let response

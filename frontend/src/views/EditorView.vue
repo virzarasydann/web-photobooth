@@ -99,7 +99,17 @@
           Unduh JSON
         </button>
 
-        <!-- Simpan otomatis ke folder proyek -->
+        <!-- Simpan ke API backend -->
+        <button
+          v-if="editingId"
+          type="button"
+          @click="batalEdit"
+          :disabled="sedangMenyimpan"
+          class="rounded-lg border-2 border-[#153A2B] bg-white px-4 py-2 text-sm font-semibold hover:bg-[#E6F0EB] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Batal Edit
+        </button>
+
         <button
           type="button"
           @click="simpanTemplate"
@@ -109,7 +119,9 @@
           {{
             sedangMenyimpan
               ? 'Menyimpan...'
-              : 'Simpan Template'
+              : editingId
+                ? 'Perbarui Template'
+                : 'Simpan Template'
           }}
         </button>
       </div>
@@ -165,6 +177,7 @@
             <input
               v-model="templateName"
               type="text"
+              maxlength="20"
               placeholder="Contoh: Midnight Party"
               class="mt-1 w-full rounded-lg border-2 border-[#dce8e2] px-3 py-2 text-sm font-normal outline-none focus:border-[#153A2B]"
             />
@@ -178,6 +191,37 @@
               class="mt-1 w-full rounded-lg border-2 border-[#dce8e2] px-3 py-2 text-sm font-normal outline-none focus:border-[#153A2B]"
             />
           </label>
+          <label class="flex items-center gap-2 text-xs font-semibold">
+            <input
+              v-model="templateIsOverlay"
+              type="checkbox"
+              class="h-4 w-4 accent-[#153A2B]"
+            />
+            Bingkai overlay di atas foto (PNG transparan)
+          </label>
+          <template v-if="isSuperAdmin">
+            <label class="text-xs font-semibold">
+              Status
+              <select
+                v-model="templateStatus"
+                class="mt-1 w-full rounded-lg border-2 border-[#dce8e2] bg-white px-3 py-2 text-sm font-normal outline-none focus:border-[#153A2B]"
+              >
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+                <option value="disabled">Disabled</option>
+              </select>
+            </label>
+            <label class="text-xs font-semibold">
+              Akses Pengguna
+              <select
+                v-model="templateAccessLevel"
+                class="mt-1 w-full rounded-lg border-2 border-[#dce8e2] bg-white px-3 py-2 text-sm font-normal outline-none focus:border-[#153A2B]"
+              >
+                <option value="user">User Login</option>
+                <option value="guest">Guest dan User</option>
+              </select>
+            </label>
+          </template>
         </div>
 
         <h2
@@ -246,7 +290,7 @@
       </div>
     </div>
 
-    <!-- Daftar Template (data dari template-photo.json) -->
+    <!-- Daftar Template dari API -->
     <div
       class="rounded-xl border-2 border-[#153A2B] bg-white p-5 shadow-[4px_4px_0_#153A2B]"
     >
@@ -256,9 +300,34 @@
         Daftar Template ({{ daftarTemplate.length }})
       </h2>
 
-      <div class="overflow-x-auto">
+      <p v-if="sedangMemuatDaftar" class="py-6 text-center text-sm text-[#5b6b64]">
+        Memuat daftar template...
+      </p>
+
+      <div
+        v-else-if="errorDaftar"
+        class="flex flex-col items-center gap-2 py-6 text-center text-sm text-[#B42318]"
+      >
+        <p>{{ errorDaftar }}</p>
+        <button
+          type="button"
+          @click="muatDaftarTemplate"
+          class="rounded-lg border-2 border-[#153A2B] bg-white px-3 py-1.5 text-xs font-semibold text-[#153A2B] hover:bg-[#FCC046]"
+        >
+          Coba Lagi
+        </button>
+      </div>
+
+      <p
+        v-else-if="daftarTemplate.length === 0"
+        class="py-6 text-center text-sm text-[#5b6b64]"
+      >
+        Belum ada template tersimpan.
+      </p>
+
+      <div v-else class="overflow-x-auto">
         <table
-          class="w-full min-w-[36rem] text-left text-sm"
+          class="w-full min-w-[44rem] text-left text-sm"
         >
           <thead>
             <tr class="bg-[#E6F0EB]">
@@ -275,6 +344,15 @@
               >
                 Jumlah Slot
               </th>
+              <th class="px-4 py-3 text-center font-semibold">
+                Status
+              </th>
+              <th
+                v-if="isSuperAdmin"
+                class="px-4 py-3 text-center font-semibold"
+              >
+                Akses
+              </th>
               <th
                 class="px-4 py-3 text-center font-semibold"
               >
@@ -285,7 +363,7 @@
           <tbody>
             <tr
               v-for="(item, index) in daftarTemplate"
-              :key="index"
+              :key="item.id"
               class="border-t border-[#dce8e2]"
             >
               <td class="px-4 py-3">{{ index + 1 }}</td>
@@ -306,13 +384,55 @@
                 {{ item.slot }}
               </td>
               <td class="px-4 py-3 text-center">
-                <button
-                  type="button"
-                  @click="bukaPreview(item)"
-                  class="rounded-lg border-2 border-[#153A2B] px-3 py-1.5 text-xs font-semibold hover:bg-[#FCC046]"
+                <select
+                  v-if="isSuperAdmin"
+                  :value="item.status"
+                  @change="ubahStatusTemplate(item, $event.target.value)"
+                  class="rounded-lg border-2 border-[#dce8e2] bg-white px-2 py-1 text-xs font-semibold outline-none focus:border-[#153A2B]"
                 >
-                  Preview
-                </button>
+                  <option value="draft">draft</option>
+                  <option value="published">published</option>
+                  <option value="disabled">disabled</option>
+                </select>
+                <span v-else class="text-xs font-semibold uppercase">
+                  {{ item.status }}
+                </span>
+              </td>
+              <td v-if="isSuperAdmin" class="px-4 py-3 text-center">
+                <select
+                  :value="item.accessLevel"
+                  @change="ubahAksesTemplate(item, $event.target.value)"
+                  class="rounded-lg border-2 border-[#dce8e2] bg-white px-2 py-1 text-xs font-semibold outline-none focus:border-[#153A2B]"
+                >
+                  <option value="user">user</option>
+                  <option value="guest">guest</option>
+                </select>
+              </td>
+              <td class="px-4 py-3 text-center">
+                <div class="flex items-center justify-center gap-1.5">
+                  <button
+                    type="button"
+                    @click="bukaPreview(item)"
+                    class="rounded-lg border-2 border-[#153A2B] px-3 py-1.5 text-xs font-semibold hover:bg-[#FCC046]"
+                  >
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    @click="mulaiEditTemplate(item)"
+                    class="rounded-lg border-2 border-[#153A2B] px-3 py-1.5 text-xs font-semibold hover:bg-[#E6F0EB]"
+                  >
+                    Edit
+                  </button>
+                  <button
+                    v-if="isSuperAdmin || item.status === 'draft'"
+                    type="button"
+                    @click="hapusTemplateItem(item)"
+                    class="rounded-lg border-2 border-[#B42318] px-3 py-1.5 text-xs font-semibold text-[#B42318] hover:bg-[#FDECEA]"
+                  >
+                    Hapus
+                  </button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -391,20 +511,38 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import Konva from 'konva'
-// Data template yang sudah ada
-import daftarTemplate from '@/config/DataSource/template-photo.json'
+import { ROLE } from '@/config/authConfig.js'
+import { getUserRole } from '@/utils/authToken.js'
+import {
+  createTemplate,
+  deleteTemplate,
+  fetchManageTemplates,
+  fetchMyTemplates,
+  updateTemplate,
+} from '@/utils/templatesApi.js'
 
+const isSuperAdmin = computed(
+  () => getUserRole() === ROLE.SUPER_ADMIN,
+)
+
+const daftarTemplate = ref([])
+const sedangMemuatDaftar = ref(true)
+const errorDaftar = ref('')
+
+const editingId = ref(null)
+const editingBackgroundUrl = ref('')
 const isBackgroundLoaded = ref(false)
 const templateName = ref('')
 const templateDescription = ref('')
+const templateIsOverlay = ref(false)
+const templateStatus = ref('draft')
+const templateAccessLevel = ref('user')
 const backgroundFileName = ref('template-1.png')
 
 // File gambar yang dipilih, dan status proses simpan
 let fileGambar = null
-// Folder proyek yang dipilih lewat jendela pilih folder
-let folderProyek = null
 const sedangMenyimpan = ref(false)
 const pesanSimpan = ref('')
 const simpanBerhasil = ref(false)
@@ -445,13 +583,26 @@ const gambarSelesaiDimuat = (e) => {
 }
 
 // 1. Handle Upload Gambar Background
+let previewObjectUrl = null
+let editLoadGen = 0
+
+const revokePreviewObjectUrl = () => {
+  if (previewObjectUrl) {
+    URL.revokeObjectURL(previewObjectUrl)
+    previewObjectUrl = null
+  }
+}
+
 const handleImageUpload = (e) => {
   const file = e.target.files[0]
   if (!file) return
 
+  revokePreviewObjectUrl()
+  editLoadGen += 1
   fileGambar = file
   backgroundFileName.value = file.name
   const url = URL.createObjectURL(file)
+  previewObjectUrl = url
   const imgObj = new Image()
 
   imgObj.src = url
@@ -662,21 +813,17 @@ const removeSlot = (index) => {
 
 // Susun data satu template baru dari yang sedang diedit
 const buatTemplateBaru = (
-  daftarLama = daftarTemplate,
+  daftarLama = daftarTemplate.value,
   namaGambar = backgroundFileName.value,
 ) => {
-  // Cari id paling besar di template lama, id baru = id terbesar + 1
-  let idTerbesar = 0
-  for (const item of daftarLama) {
-    if (item.id > idTerbesar) idTerbesar = item.id
-  }
-
   return {
-    id: idTerbesar + 1,
+    id: editingId.value || daftarLama.length + 1,
     name: templateName.value || 'Template Baru',
     description: templateDescription.value,
-    backgroundUrl: `/template/${namaGambar}`,
+    backgroundUrl:
+      editingBackgroundUrl.value || `/template/${namaGambar}`,
     slot: slots.value.length,
+    isOverlay: templateIsOverlay.value,
     slotsConfig: slots.value.map((s, idx) => ({
       slotIndex: idx + 1,
       shape: s.bentuk === 'bulat' ? 'circle' : 'rect',
@@ -688,11 +835,9 @@ const buatTemplateBaru = (
   }
 }
 
-// Isi file JSON yang diunduh = semua template lama + template baru.
-// Jadi saat file ini dipakai menggantikan template-photo.json,
-// template lama tidak hilang.
+// Isi file JSON yang diunduh = semua template lama + template baru (cadangan)
 const generateJsonOutput = () => {
-  return [...daftarTemplate, buatTemplateBaru()]
+  return [...daftarTemplate.value, buatTemplateBaru()]
 }
 
 // 5. Unduh File JSON (cadangan)
@@ -713,17 +858,165 @@ const saveAndDownloadJson = () => {
   downloadAnchor.remove()
 }
 
-// 6. Simpan langsung ke folder proyek (Chrome / Edge)
-//    - gambar  -> public/template/
-//    - data    -> src/config/DataSource/template-photo.json
-const simpanTemplate = async () => {
-  if (!fileGambar || slots.value.length === 0) return
+const muatDaftarTemplate = async () => {
+  sedangMemuatDaftar.value = true
+  errorDaftar.value = ''
+  try {
+    daftarTemplate.value = isSuperAdmin.value
+      ? await fetchManageTemplates()
+      : await fetchMyTemplates()
+  } catch (err) {
+    daftarTemplate.value = []
+    errorDaftar.value =
+      err?.message ||
+      'Gagal memuat daftar template dari server. Coba muat ulang.'
+  } finally {
+    sedangMemuatDaftar.value = false
+  }
+}
 
-  // Fitur ini tidak ada di Firefox / Safari
-  if (!window.showDirectoryPicker) {
+const muatSlotDariConfig = (configs) => {
+  if (!Array.isArray(configs) || !layer) return
+  for (let i = 0; i < configs.length; i++) {
+    const cfg = configs[i]
+    const bentuk = cfg.shape === 'circle' ? 'bulat' : 'kotak'
+    const slotId = Date.now() + i + 1
+    let node = null
+    if (bentuk === 'bulat') {
+      const radius = Math.max(
+        15,
+        Math.round(Math.min(cfg.width, cfg.height) / 2),
+      )
+      node = new Konva.Circle({
+        x: Math.round(cfg.x + radius),
+        y: Math.round(cfg.y + radius),
+        radius,
+        fill: 'rgba(252, 192, 70, 0.45)',
+        stroke: '#153A2B',
+        strokeWidth: 2,
+        dash: [8, 4],
+        draggable: true,
+      })
+    } else {
+      node = new Konva.Rect({
+        x: Math.round(cfg.x),
+        y: Math.round(cfg.y),
+        width: Math.max(30, Math.round(cfg.width)),
+        height: Math.max(30, Math.round(cfg.height)),
+        fill: 'rgba(252, 192, 70, 0.45)',
+        stroke: '#153A2B',
+        strokeWidth: 2,
+        dash: [8, 4],
+        draggable: true,
+      })
+    }
+    node.on('click tap', () => pilihSlot(slotId))
+    node.on('dragstart', () => pilihSlot(slotId))
+    node.on('dragend', () => updateSlotState(slotId))
+    node.on('transformend', () => {
+      if (bentuk === 'bulat') {
+        const radiusBaru = node.radius() * node.scaleX()
+        node.radius(Math.round(Math.max(15, radiusBaru)))
+      } else {
+        const lebarBaru = node.width() * node.scaleX()
+        const tinggiBaru = node.height() * node.scaleY()
+        node.width(Math.round(Math.max(30, lebarBaru)))
+        node.height(Math.round(Math.max(30, tinggiBaru)))
+      }
+      node.scaleX(1)
+      node.scaleY(1)
+      updateSlotState(slotId)
+    })
+    layer.add(node)
+    daftarNode[slotId] = node
+    slots.value.push({
+      id: slotId,
+      bentuk,
+      x: 0,
+      y: 0,
+      width: 0,
+      height: 0,
+    })
+    updateSlotState(slotId)
+  }
+  layer.batchDraw()
+}
+
+const mulaiEditTemplate = (item) => {
+  revokePreviewObjectUrl()
+  const loadGen = ++editLoadGen
+  editingId.value = item.id
+  editingBackgroundUrl.value =
+    item.rawBackgroundUrl || item.backgroundUrl || ''
+  fileGambar = null
+  templateName.value = item.name || ''
+  templateDescription.value = item.description || ''
+  templateIsOverlay.value = Boolean(item.isOverlay)
+  templateStatus.value = item.status || 'draft'
+  templateAccessLevel.value = item.accessLevel || 'user'
+  pesanSimpan.value = ''
+
+  if (item.backgroundUrl) {
+    const imgObj = new Image()
+    imgObj.crossOrigin = 'Anonymous'
+    imgObj.onload = () => {
+      if (loadGen !== editLoadGen) return
+      initKonvaStage(imgObj)
+      muatSlotDariConfig(item.slotsConfig)
+    }
+    imgObj.onerror = () => {
+      if (loadGen !== editLoadGen) return
+      simpanBerhasil.value = false
+      pesanSimpan.value =
+        'Gagal memuat gambar background template. Unggah ulang gambar jika ingin menggantinya.'
+    }
+    imgObj.src = item.backgroundUrl
+  }
+}
+
+const batalEdit = () => {
+  revokePreviewObjectUrl()
+  editLoadGen += 1
+  editingId.value = null
+  editingBackgroundUrl.value = ''
+  fileGambar = null
+  templateName.value = ''
+  templateDescription.value = ''
+  templateIsOverlay.value = false
+  templateStatus.value = 'draft'
+  templateAccessLevel.value = 'user'
+  pesanSimpan.value = ''
+  if (stage) {
+    stage.destroy()
+    stage = null
+    layer = null
+    transformer = null
+  }
+  slots.value = []
+  daftarNode = {}
+  slotTerpilih.value = null
+  isBackgroundLoaded.value = false
+}
+
+// 6. Simpan template ke API backend (POST baru, PATCH edit)
+const simpanTemplate = async () => {
+  if (slots.value.length === 0) return
+
+  const namaTrim = templateName.value.trim()
+  if (!namaTrim) {
+    simpanBerhasil.value = false
+    pesanSimpan.value = 'Nama template wajib diisi sebelum menyimpan.'
+    return
+  }
+  if (namaTrim.length > 20) {
+    simpanBerhasil.value = false
+    pesanSimpan.value = 'Nama template maksimal 20 karakter.'
+    return
+  }
+  if (!editingId.value && !fileGambar) {
     simpanBerhasil.value = false
     pesanSimpan.value =
-      'Browser ini belum mendukung simpan langsung. Gunakan Chrome atau Edge, atau pakai tombol Unduh JSON.'
+      'Pilih gambar background template terlebih dahulu.'
     return
   }
 
@@ -731,98 +1024,115 @@ const simpanTemplate = async () => {
   pesanSimpan.value = ''
 
   try {
-    // Pilih folder proyek (hanya ditanya kalau belum dipilih)
-    if (!folderProyek) {
-      folderProyek = await window.showDirectoryPicker({
-        mode: 'readwrite',
-      })
+    const slotConfigsPayload = slots.value.map((s, idx) => ({
+      slotIndex: idx + 1,
+      shape: s.bentuk === 'bulat' ? 'circle' : 'rect',
+      x: s.x,
+      y: s.y,
+      width: s.width,
+      height: s.height,
+    }))
+
+    const formData = new FormData()
+    formData.append('name', namaTrim)
+    formData.append(
+      'description',
+      templateDescription.value.trim(),
+    )
+    formData.append('slot', String(slots.value.length))
+    formData.append('isOverlay', String(templateIsOverlay.value))
+    formData.append(
+      'slotConfigs',
+      JSON.stringify(slotConfigsPayload),
+    )
+
+    if (fileGambar) {
+      formData.append('background', fileGambar)
     }
 
-    // Masuk ke folder-folder tujuan
-    const folderSrc =
-      await folderProyek.getDirectoryHandle('src')
-    const folderConfig =
-      await folderSrc.getDirectoryHandle('config')
-    const folderData =
-      await folderConfig.getDirectoryHandle('DataSource')
-    const fileJson = await folderData.getFileHandle(
-      'template-photo.json',
-    )
-    const folderPublic =
-      await folderProyek.getDirectoryHandle('public')
-    const folderTemplate =
-      await folderPublic.getDirectoryHandle('template', {
-        create: true,
-      })
-
-    // Baca isi JSON yang sekarang
-    const fileLama = await fileJson.getFile()
-    const daftar = JSON.parse(await fileLama.text())
-
-    // Kalau nama gambar sudah dipakai, tambahkan angka supaya tidak menimpa
-    let namaGambar = fileGambar.name
-    try {
-      await folderTemplate.getFileHandle(namaGambar)
-      namaGambar = Date.now() + '-' + namaGambar
-    } catch {
-      // belum ada file dengan nama itu, aman dipakai
+    if (isSuperAdmin.value) {
+      formData.append('status', templateStatus.value)
+      formData.append('accessLevel', templateAccessLevel.value)
     }
 
-    // Simpan gambar
-    const fileGambarBaru =
-      await folderTemplate.getFileHandle(namaGambar, {
-        create: true,
-      })
-    const tulisGambar =
-      await fileGambarBaru.createWritable()
-    await tulisGambar.write(fileGambar)
-    await tulisGambar.close()
-
-    // Tambahkan template baru ke JSON, lalu simpan
-    const templateBaru = buatTemplateBaru(
-      daftar,
-      namaGambar,
-    )
-    daftar.push(templateBaru)
-    const tulisJson = await fileJson.createWritable()
-    await tulisJson.write(
-      JSON.stringify(daftar, null, 2) + '\n',
-    )
-    await tulisJson.close()
+    const hasil = editingId.value
+      ? await updateTemplate(editingId.value, formData)
+      : await createTemplate(formData)
 
     simpanBerhasil.value = true
-    pesanSimpan.value = `Template tersimpan (id ${templateBaru.id}), gambar ada di ${templateBaru.backgroundUrl}`
+    pesanSimpan.value = editingId.value
+      ? `Template "${hasil.name}" berhasil diperbarui.`
+      : `Template "${hasil.name}" tersimpan sebagai ${hasil.status}.`
 
-    // Setelah file JSON berubah, halaman otomatis dimuat ulang oleh Vite.
-    // Pesan disimpan dulu supaya masih bisa ditampilkan sesudahnya.
-    sessionStorage.setItem('pesanSimpan', pesanSimpan.value)
+    await muatDaftarTemplate()
+    editingId.value = hasil.id
+    editingBackgroundUrl.value =
+      hasil.rawBackgroundUrl || editingBackgroundUrl.value
+    fileGambar = null
   } catch (error) {
     simpanBerhasil.value = false
-    if (error.name === 'AbortError') {
-      pesanSimpan.value = 'Pemilihan folder dibatalkan.'
-    } else if (error.name === 'NotFoundError') {
-      folderProyek = null
-      pesanSimpan.value =
-        'Folder yang dipilih bukan folder proyek. Pilih folder web-photobooth (yang berisi src dan public).'
-    } else {
-      pesanSimpan.value = `Gagal menyimpan: ${error.message}`
-    }
+    pesanSimpan.value = `Gagal menyimpan template: ${error?.message || 'Terjadi kesalahan pada server.'}`
+  } finally {
+    sedangMenyimpan.value = false
   }
-
-  sedangMenyimpan.value = false
 }
 
-// Tampilkan pesan simpan yang tertinggal sebelum halaman dimuat ulang
-onMounted(() => {
-  const pesanLama = sessionStorage.getItem('pesanSimpan')
-  if (pesanLama) {
+const ubahStatusTemplate = async (item, statusBaru) => {
+  if (!isSuperAdmin.value) return
+  pesanSimpan.value = ''
+  try {
+    const fd = new FormData()
+    fd.append('status', statusBaru)
+    await updateTemplate(item.id, fd)
     simpanBerhasil.value = true
-    pesanSimpan.value = pesanLama
-    sessionStorage.removeItem('pesanSimpan')
+    pesanSimpan.value = `Status template "${item.name}" diubah menjadi ${statusBaru}.`
+    await muatDaftarTemplate()
+  } catch (error) {
+    simpanBerhasil.value = false
+    pesanSimpan.value = `Gagal mengubah status template: ${error?.message || 'Coba lagi.'}`
+    await muatDaftarTemplate()
   }
+}
+
+const ubahAksesTemplate = async (item, aksesBaru) => {
+  if (!isSuperAdmin.value) return
+  pesanSimpan.value = ''
+  try {
+    const fd = new FormData()
+    fd.append('accessLevel', aksesBaru)
+    await updateTemplate(item.id, fd)
+    simpanBerhasil.value = true
+    pesanSimpan.value = `Akses template "${item.name}" diubah menjadi ${aksesBaru}.`
+    await muatDaftarTemplate()
+  } catch (error) {
+    simpanBerhasil.value = false
+    pesanSimpan.value = `Gagal mengubah akses template: ${error?.message || 'Coba lagi.'}`
+    await muatDaftarTemplate()
+  }
+}
+
+const hapusTemplateItem = async (item) => {
+  pesanSimpan.value = ''
+  try {
+    await deleteTemplate(item.id)
+    if (editingId.value === item.id) {
+      batalEdit()
+    }
+    simpanBerhasil.value = true
+    pesanSimpan.value = `Template "${item.name}" berhasil dihapus.`
+    await muatDaftarTemplate()
+  } catch (error) {
+    simpanBerhasil.value = false
+    pesanSimpan.value = `Gagal menghapus template: ${error?.message || 'Coba lagi.'}`
+  }
+}
+
+onMounted(() => {
+  muatDaftarTemplate()
 })
 
 onUnmounted(() => {
+  revokePreviewObjectUrl()
   if (stage) stage.destroy()
 })
 </script>

@@ -44,6 +44,34 @@
       class="template-canvas-wrapper flex-1 min-h-[260px] lg:min-h-0 w-full flex justify-center items-center py-2 overflow-hidden my-1"
     >
       <div
+        v-if="sedangMemuatTemplate"
+        class="text-center text-xs text-gray-500 px-4"
+      >
+        Memuat daftar template...
+      </div>
+      <div
+        v-else-if="errorTemplate"
+        class="flex flex-col items-center gap-2 text-center px-4"
+      >
+        <p class="text-xs text-red-600 font-semibold">
+          {{ errorTemplate }}
+        </p>
+        <button
+          type="button"
+          @click="emit('muatUlangTemplate')"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-[#2F523E] hover:text-white transition-all cursor-pointer shadow-2xs"
+        >
+          Coba Lagi
+        </button>
+      </div>
+      <div
+        v-else-if="!template"
+        class="text-center text-xs text-gray-500 px-4"
+      >
+        Belum ada template yang tersedia.
+      </div>
+      <div
+        v-show="!sedangMemuatTemplate && !errorTemplate && template"
         ref="containerRef"
         class="drop-shadow-2xl flex items-center justify-center transition-transform"
       ></div>
@@ -113,6 +141,7 @@
 
     <ListTemplateModal
       v-model:is-open="modalTemplate"
+      :daftarTemplate="daftarTemplate"
       :templateAktif="template"
       @pilihTemplate="gantiTemplate"
     />
@@ -121,7 +150,6 @@
 
 <script setup>
 import { ref, watch, onMounted, onUnmounted } from 'vue'
-import TemplateJson from '@/config/DataSource/template-photo.json'
 import ListTemplateModal from './ListTemplateModal.vue'
 import Konva from 'konva'
 
@@ -130,9 +158,21 @@ const props = defineProps({
     type: Array,
     default: () => [],
   },
+  daftarTemplate: {
+    type: Array,
+    default: () => [],
+  },
   templateAktif: {
     type: Object,
     default: null,
+  },
+  sedangMemuatTemplate: {
+    type: Boolean,
+    default: false,
+  },
+  errorTemplate: {
+    type: String,
+    default: '',
   },
   retakeIndex: {
     type: Number,
@@ -142,6 +182,7 @@ const props = defineProps({
 
 const emit = defineEmits([
   'pilihTemplate',
+  'muatUlangTemplate',
   'reset',
   'pilihSlot',
 ])
@@ -149,9 +190,7 @@ const emit = defineEmits([
 const modalTemplate = ref(false)
 const containerRef = ref(null)
 const canvasWrapperRef = ref(null)
-const template = ref(
-  props.templateAktif || TemplateJson[0] || null,
-)
+const template = ref(props.templateAktif || null)
 
 let stage = null
 let layer = null
@@ -477,7 +516,7 @@ const cetakFoto = () => {
 watch(
   () => props.templateAktif,
   (val) => {
-    if (val) template.value = val
+    template.value = val || null
   },
 )
 

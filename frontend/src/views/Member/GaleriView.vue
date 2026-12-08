@@ -216,10 +216,12 @@ import SkeletonBox from '@/components/common/SkeletonBox.vue'
 import StatusData from '@/components/common/StatusData.vue'
 import { useAmbilData } from '@/utils/ambilData.js'
 import { ubahFormatTanggal } from '@/utils/formatTanggal.js'
+import { fetchTemplates } from '@/utils/templatesApi.js'
 
 // ambil data
 const ambilDataFoto = useAmbilData('/DataSource/photo.json')
-const ambilDataTemplate = useAmbilData('/DataSource/template-photo.json')
+const sedangMemuatTemplate = ref(true)
+const errorTemplate = ref('')
 
 // API publik
 const ambilDataApi = useAmbilData('https://jsonplaceholder.typicode.com/photos?_limit=12')
@@ -231,6 +233,20 @@ const idAkunLogin = 1
 const daftarFoto = ref([])
 const daftarTemplate = ref([])
 const daftarFotoApi = ref([])
+
+async function muatTemplateApi() {
+  sedangMemuatTemplate.value = true
+  errorTemplate.value = ''
+  try {
+    daftarTemplate.value = await fetchTemplates()
+  } catch (err) {
+    daftarTemplate.value = []
+    errorTemplate.value =
+      err?.message || 'Gagal memuat daftar template dari server.'
+  } finally {
+    sedangMemuatTemplate.value = false
+  }
+}
 
 // foto milik akun
 watch(ambilDataFoto.data, function (dataBaru) {
@@ -247,15 +263,6 @@ watch(ambilDataFoto.data, function (dataBaru) {
   daftarFoto.value = hasil
 })
 
-// data template
-watch(ambilDataTemplate.data, function (dataBaru) {
-  if (Array.isArray(dataBaru)) {
-    daftarTemplate.value = dataBaru
-  } else {
-    daftarTemplate.value = []
-  }
-})
-
 // data API
 watch(ambilDataApi.data, function (dataBaru) {
   if (Array.isArray(dataBaru)) {
@@ -269,7 +276,7 @@ watch(ambilDataApi.data, function (dataBaru) {
 const sedangMemuat = computed(function () {
   if (
     ambilDataFoto.loading.value === true ||
-    ambilDataTemplate.loading.value === true ||
+    sedangMemuatTemplate.value === true ||
     ambilDataApi.loading.value === true
   ) {
     return true
@@ -290,8 +297,8 @@ const pesanGagalMuat = computed(function () {
   if (ambilDataFoto.error.value !== '') {
     return ambilDataFoto.error.value
   }
-  if (ambilDataTemplate.error.value !== '') {
-    return ambilDataTemplate.error.value
+  if (errorTemplate.value !== '') {
+    return errorTemplate.value
   }
   return ''
 })
@@ -299,7 +306,7 @@ const pesanGagalMuat = computed(function () {
 // coba lagi semua
 function muatUlangGaleri() {
   ambilDataFoto.muat()
-  ambilDataTemplate.muat()
+  muatTemplateApi()
   ambilDataApi.muat()
 }
 
@@ -391,6 +398,7 @@ onMounted(function () {
 
   // true = jalan duluan
   window.addEventListener('keydown', saatTombolKeyboard, true)
+  muatTemplateApi()
 })
 
 // stop pantau
@@ -402,21 +410,16 @@ onUnmounted(function () {
 
 // fungsi bantu
 
-// cari template
+// cari template (jika sudah dihapus/tidak boleh dilihat, kembalikan cadangan jelas)
 function ambilTemplate(foto) {
+  const targetId = foto.idTemplates ?? foto.templateId
   for (const template of daftarTemplate.value) {
-    if (template.id === foto.templateId) {
+    if (template.id === targetId) {
       return template
     }
   }
 
- // template pertama
-  if (daftarTemplate.value.length > 0) {
-    return daftarTemplate.value[0]
-  }
-
-  // data cadangan
-  return { name: 'Template tidak ditemukan', backgroundUrl: '', slot: 0 }
+  return { name: 'Template tidak tersedia', backgroundUrl: '', slot: 0 }
 }
 
 // cari data API

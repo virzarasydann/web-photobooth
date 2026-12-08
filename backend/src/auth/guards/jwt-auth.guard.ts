@@ -7,9 +7,11 @@ import {
 import { Reflector } from '@nestjs/core';
 import { AuthGuard } from '@nestjs/passport';
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
+import { IS_OPTIONAL_PUBLIC_KEY } from '../decorators/optional-public.decorator.js';
+import { hasAuthorizationHeader } from './optional-jwt-auth.guard.js';
 
 // Dipasang global di AuthModule: semua endpoint wajib token,
-// kecuali yang diberi @Public().
+// kecuali @Public() (tanpa cek token) atau @OptionalPublic() (cek token jika dikirim).
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
   constructor(@Inject(Reflector) private readonly reflector: Reflector) {
@@ -24,6 +26,15 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     if (isPublic) {
       return true;
     }
+
+    const isOptionalPublic = this.reflector.getAllAndOverride<boolean>(
+      IS_OPTIONAL_PUBLIC_KEY,
+      [context.getHandler(), context.getClass()],
+    );
+    if (isOptionalPublic && !hasAuthorizationHeader(context)) {
+      return true;
+    }
+
     return super.canActivate(context);
   }
 
