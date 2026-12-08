@@ -693,10 +693,21 @@ const revokePreviewObjectUrl = () => {
   }
 }
 
+const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+
 const handleImageUpload = (e) => {
   const file = e.target.files[0]
   if (!file) return
 
+  if (file.size > MAX_UPLOAD_BYTES) {
+    simpanBerhasil.value = false
+    pesanSimpan.value =
+      'Ukuran file gambar melebihi batas 50 MB. Perkecil ukuran file lalu pilih ulang.'
+    e.target.value = ''
+    return
+  }
+
+  pesanSimpan.value = ''
   revokePreviewObjectUrl()
   editLoadGen += 1
   fileGambar = file
