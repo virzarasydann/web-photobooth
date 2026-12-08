@@ -22,7 +22,14 @@
           </button>
         </div>
 
-        <div class="modal-grid grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+        <div
+          v-if="daftarTemplate.length === 0"
+          class="py-8 text-center text-xs text-gray-500"
+        >
+          Belum ada template yang tersedia.
+        </div>
+
+        <div v-else class="modal-grid grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
           <button
             v-for="item in daftarTemplate"
             :key="item.id"
@@ -85,7 +92,7 @@
           <button
             type="button"
             @click="simpanTemplate"
-            :disabled="isApplied"
+            :disabled="isApplied || !preview"
             class="modal-btn-apply w-full py-2.5 px-4 rounded-xl font-bold text-xs md:text-sm text-white flex items-center justify-center gap-2 transition-all shadow-sm active:scale-98 cursor-pointer"
             :class="isApplied ? 'bg-emerald-700 cursor-default' : 'bg-[#2F523E] hover:bg-[#233E2F] hover:shadow-md'"
           >
@@ -109,9 +116,12 @@
 
 <script setup>
 import { ref, watch } from 'vue'
-import JsonTemplate from '@/config/DataSource/template-photo.json'
 
 const props = defineProps({
+  daftarTemplate: {
+    type: Array,
+    default: () => []
+  },
   templateAktif: {
     type: Object,
     default: null
@@ -125,8 +135,7 @@ const isOpen = defineModel('isOpen', {
 
 const emit = defineEmits(['pilihTemplate'])
 
-const daftarTemplate = ref(JsonTemplate)
-const preview = ref(props.templateAktif || daftarTemplate.value[0] || null)
+const preview = ref(props.templateAktif || props.daftarTemplate[0] || null)
 const isApplied = ref(false)
 let timer = null
 
@@ -152,14 +161,23 @@ const simpanTemplate = () => {
 watch(
   () => props.templateAktif,
   (val) => {
-    if (val) preview.value = val
+    preview.value = val || props.daftarTemplate[0] || null
+  }
+)
+
+watch(
+  () => props.daftarTemplate,
+  (list) => {
+    if (!preview.value && Array.isArray(list) && list.length > 0) {
+      preview.value = props.templateAktif || list[0]
+    }
   }
 )
 
 watch(isOpen, (buka) => {
   if (buka) {
     isApplied.value = false
-    preview.value = props.templateAktif || preview.value || daftarTemplate.value[0]
+    preview.value = props.templateAktif || preview.value || props.daftarTemplate[0] || null
   }
 })
 </script>
