@@ -3,10 +3,10 @@
     <div class="camera-header flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-[#DCE7E8] shrink-0">
       <div class="flex items-center gap-2">
         <h2 class="camera-title font-bold text-base md:text-lg text-[#1C2B22]">Live Camera</h2>
-        <span v-if="mediaStream"
+        <span v-if="isCameraReady"
           class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">
           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>LIVE</span>
+          <span>{{ cameraSource === 'canon' ? 'CANON LIVE' : 'LIVE' }}</span>
         </span>
         <span v-else-if="isLoadingCamera"
           class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">
@@ -21,6 +21,30 @@
       </div>
 
       <div class="flex items-center gap-2">
+        <div
+          v-if="canonConnected || cameraSource === 'canon'"
+          class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#DCE7E8] shadow-2xs gap-1"
+        >
+          <button
+            type="button"
+            :disabled="isCounting || isCanonBusy"
+            @click="selectCameraSource('webcam')"
+            class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+            :class="cameraSource === 'webcam' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+          >
+            Webcam
+          </button>
+          <button
+            type="button"
+            :disabled="isCounting || isCanonBusy || !canonConnected"
+            @click="selectCameraSource('canon')"
+            class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
+            :class="cameraSource === 'canon' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+          >
+            Canon DSLR
+          </button>
+        </div>
+
         <div class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#DCE7E8] shadow-2xs gap-1">
           <button v-for="sec in [3, 5, 10]" :key="sec" type="button" @click="timerDuration = sec"
             class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer"
@@ -44,13 +68,13 @@
       <div
         class="camera-viewfinder-box relative flex items-center justify-center rounded-2xl shadow-xl transition-all duration-300 mx-auto"
         :class="[
-          mediaStream
+          isCameraReady
             ? 'w-auto h-full max-w-full max-h-[360px] sm:max-h-[420px] md:max-h-[480px] lg:max-h-[520px] xl:max-h-[600px] 2xl:max-h-[700px] aspect-video bg-black overflow-hidden border border-black/20'
             : 'w-auto h-full max-w-full max-h-[360px] sm:max-h-[420px] md:max-h-[480px] lg:max-h-[520px] xl:max-h-[600px] 2xl:max-h-[700px] aspect-video bg-[#111A15] border border-[#2F523E]/30 overflow-y-auto no-scrollbar p-2 sm:p-3 lg:p-4'
         ]"
-        :style="mediaStream ? { aspectRatio: '16/9' } : undefined">
+        :style="isCameraReady ? { aspectRatio: '16/9' } : undefined">
         <div v-if="snapshotError"
-          class="absolute top-3 left-3 right-3 z-30 bg-red-600/90 backdrop-blur-sm text-white px-3 py-2 rounded-xl text-xs flex items-center justify-between shadow-lg border border-red-400/40">
+          class="absolute top-3 left-3 right-3 z-30 bg-red-600/90 backdrop-blur-sm text-white px-3 py-2 rounded-xl text-xs flex items-center justify-between gap-2 shadow-lg border border-red-400/40">
           <div class="flex items-center gap-2">
             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round"
@@ -58,8 +82,18 @@
             </svg>
             <span>{{ snapshotError }}</span>
           </div>
-          <button type="button" @click="snapshotError = null"
-            class="cursor-pointer text-white/80 hover:text-white font-bold px-1">✕</button>
+          <div class="flex items-center gap-2 shrink-0">
+            <button
+              v-if="cameraSource === 'canon'"
+              type="button"
+              @click="selectCameraSource('webcam')"
+              class="cursor-pointer rounded-lg bg-white/20 hover:bg-white/30 px-2 py-0.5 text-[11px] font-bold text-white"
+            >
+              Kembali ke Webcam
+            </button>
+            <button type="button" @click="snapshotError = null"
+              class="cursor-pointer text-white/80 hover:text-white font-bold px-1">✕</button>
+          </div>
         </div>
 
         <div
@@ -78,7 +112,7 @@
         </div>
 
         <div
-          v-show="mediaStream"
+          v-show="isCameraReady"
           class="camera-video-container transition-all duration-300"
           :class="[
             retakePhotoUrl && !isCounting
@@ -95,12 +129,20 @@
             <span>Live</span>
           </span>
 
-          <video ref="videoRef" autoplay playsinline muted @loadedmetadata="onVideoMetadata"
+          <img
+            v-if="cameraSource === 'canon'"
+            :src="activeCanonLiveUrl"
+            alt="Canon DSLR Live View"
+            class="w-full h-full object-cover"
+            :style="{ filter: filterMap[selectedFilter] || 'none' }"
+            @error="handleCanonStreamError"
+          />
+          <video v-else ref="videoRef" autoplay playsinline muted @loadedmetadata="onVideoMetadata"
             class="w-full h-full object-cover transition-transform duration-200" :class="{ '-scale-x-100': isMirrored }"
             :style="{ filter: filterMap[selectedFilter] || 'none' }"></video>
         </div>
 
-        <div v-if="isLoadingCamera && !mediaStream && !cameraError"
+        <div v-if="isLoadingCamera && !isCameraReady && !cameraError"
           class="flex flex-col items-center justify-center text-gray-300 gap-3 p-4 sm:p-6 text-center select-none my-auto">
           <div class="relative flex items-center justify-center">
             <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-full border-2 border-emerald-500/30 border-t-emerald-400 animate-spin"></div>
@@ -116,7 +158,7 @@
           </div>
         </div>
 
-        <div v-else-if="cameraError && !mediaStream"
+        <div v-else-if="cameraError && !isCameraReady"
           class="camera-error-container flex flex-col items-center justify-center text-center p-2 sm:p-3 max-w-md mx-auto z-10 w-full select-none my-auto">
           <div
             class="camera-error-icon w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-red-500/15 border border-red-500/30 text-red-400 flex items-center justify-center mb-1.5 shadow-lg shrink-0">
@@ -157,6 +199,15 @@
               <span>{{ isLoadingCamera ? 'Mencoba Menghubungkan...' : 'Coba Lagi' }}</span>
             </button>
 
+            <button
+              v-if="cameraSource === 'canon'"
+              type="button"
+              @click="selectCameraSource('webcam')"
+              class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-bold text-white bg-[#CD692C] hover:bg-[#B85820] transition-all cursor-pointer"
+            >
+              <span>Kembali ke Webcam</span>
+            </button>
+
             <button type="button" @click="showTechDetails = !showTechDetails"
               class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-[11px] font-medium text-gray-400 hover:text-white bg-white/5 hover:bg-white/10 transition-all cursor-pointer">
               <span>{{ showTechDetails ? 'Tutup Detail' : 'Detail Error' }}</span>
@@ -176,11 +227,18 @@
           </div>
         </div>
 
+        <div v-if="isCanonBusy"
+          class="absolute inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center pointer-events-none z-20">
+          <div class="text-white text-sm sm:text-base font-bold drop-shadow-lg">
+            Memotret dengan Canon DSLR...
+          </div>
+        </div>
+
         <div v-if="isFlash" class="absolute inset-0 bg-white pointer-events-none z-30 transition-opacity duration-300"
           :class="isFlash ? 'opacity-95' : 'opacity-0'"></div>
 
         <div
-          v-if="mediaStream"
+          v-if="isCameraReady"
           class="absolute inset-3 pointer-events-none border border-white/20 rounded-xl flex flex-col justify-between p-2">
           <div class="flex justify-between">
             <span class="w-2.5 h-2.5 border-t-2 border-l-2 border-white/70"></span>
@@ -254,10 +312,10 @@
 
     <div class="camera-action-box flex flex-col gap-1.5 pt-1 shrink-0">
       <div v-if="retakeIndex !== null" class="flex items-center gap-2 w-full">
-        <button type="button" @click="startCapture" :disabled="!mediaStream || isCounting || Boolean(cameraError)"
+        <button type="button" @click="startCapture" :disabled="!isCameraReady || isCounting || isCanonBusy || Boolean(cameraError)"
           class="camera-capture-btn flex-1 py-2.5 md:py-3 px-4 rounded-xl font-bold text-xs md:text-sm text-white flex items-center justify-center gap-2 transition-all shadow-sm ring-2 ring-[#CD692C]/30 active:scale-98"
           :class="[
-            !mediaStream || cameraError
+            !isCameraReady || cameraError || isCanonBusy
               ? 'bg-gray-400 cursor-not-allowed opacity-75'
               : 'bg-[#CD692C] hover:bg-[#B85820] cursor-pointer'
           ]">
@@ -267,18 +325,19 @@
           </svg>
           <span v-if="cameraError">Kamera Bermasalah</span>
           <span v-else-if="isLoadingCamera">Menyiapkan Kamera...</span>
+          <span v-else-if="isCanonBusy">Memotret Canon DSLR...</span>
           <span v-else-if="isCounting">Menghitung Mundur ({{ countdown }}s)...</span>
           <span v-else>
             <span class="btn-text-full">Ambil Ulang Foto</span>
             <span class="btn-text-short hidden">Foto Ulang</span>
           </span>
-          <span v-if="!isCounting && mediaStream && !cameraError"
+          <span v-if="!isCounting && !isCanonBusy && isCameraReady && !cameraError"
             class="hidden sm:inline-block ml-1 px-1.5 py-0.5 rounded bg-white/20 text-white text-[10px] font-mono tracking-tight">
             Spasi
           </span>
         </button>
 
-        <button type="button" @click="$emit('cancelRetake')" :disabled="isCounting"
+        <button type="button" @click="$emit('cancelRetake')" :disabled="isCounting || isCanonBusy"
           class="camera-cancel-retake-btn py-2.5 md:py-3 px-3.5 sm:px-4 rounded-xl font-bold text-xs md:text-sm text-[#486153] hover:text-[#1C2B22] bg-[#F4F8F8] hover:bg-[#E8F0EE] border border-[#DCE7E8] transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 shadow-2xs disabled:opacity-50"
           title="Batalkan foto ulang slot ini">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -290,14 +349,14 @@
       </div>
 
       <button v-else type="button" @click="startCapture"
-        :disabled="!mediaStream || isCounting || totalFoto >= maxPhotos || Boolean(cameraError)"
+        :disabled="!isCameraReady || isCounting || isCanonBusy || totalFoto >= maxPhotos || Boolean(cameraError)"
         class="camera-capture-btn w-full py-2.5 md:py-3 px-4 rounded-xl font-bold text-xs md:text-sm text-white flex items-center justify-center gap-2 transition-all shadow-sm active:scale-98"
         :class="[
-          cameraError || !mediaStream
+          cameraError || !isCameraReady
             ? 'bg-gray-400 cursor-not-allowed opacity-75'
             : totalFoto >= maxPhotos
               ? 'bg-emerald-700 cursor-not-allowed opacity-90'
-              : isCounting
+              : isCounting || isCanonBusy
                 ? 'bg-[#1C2B22] cursor-wait opacity-90'
                 : 'bg-[#2F523E] hover:bg-[#233E2F] hover:shadow-md cursor-pointer'
         ]">
@@ -306,7 +365,7 @@
           <path stroke-linecap="round" stroke-linejoin="round"
             d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
         </svg>
-        <svg v-else-if="totalFoto < maxPhotos && !isCounting && mediaStream" class="w-4 h-4 md:w-5 md:h-5" fill="none"
+        <svg v-else-if="totalFoto < maxPhotos && !isCounting && !isCanonBusy && isCameraReady" class="w-4 h-4 md:w-5 md:h-5" fill="none"
           viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round"
             d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
@@ -323,6 +382,7 @@
           <span class="hidden sm:inline">Kamera Tidak Tersedia (Periksa Izin/Perangkat)</span>
         </span>
         <span v-else-if="isLoadingCamera">Menyiapkan Kamera...</span>
+        <span v-else-if="isCanonBusy">Memotret Canon DSLR...</span>
         <span v-else-if="isCounting">Menghitung Mundur ({{ countdown }}s)...</span>
         <span v-else-if="totalFoto < maxPhotos">
           <span class="btn-text-full">Ambil Foto (Foto {{ totalFoto + 1 }} dari {{ maxPhotos }})</span>
@@ -333,7 +393,7 @@
           <span class="btn-text-short hidden">Semua Terisi ({{ maxPhotos }}/{{ maxPhotos }})</span>
         </span>
 
-        <span v-if="totalFoto < maxPhotos && !isCounting && mediaStream && !cameraError"
+        <span v-if="totalFoto < maxPhotos && !isCounting && !isCanonBusy && isCameraReady && !cameraError"
           class="hidden sm:inline-block ml-1 px-1.5 py-0.5 rounded bg-white/20 text-white text-[10px] font-mono tracking-tight">
           Spasi
         </span>
@@ -360,7 +420,8 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { useCanonBridge } from '@/utils/useCanonBridge.js'
 
 const props = defineProps({
   daftarFoto: {
@@ -414,6 +475,36 @@ const cameraError = ref(null)
 const snapshotError = ref(null)
 const showTechDetails = ref(false)
 
+// Sumber kamera: bawaan webcam, Canon DSLR tampil bila bridge lokal terdeteksi
+const cameraSource = ref('webcam')
+const canonStreamKey = ref(0)
+const canonStreamLost = ref(false)
+const isProcessingCanon = ref(false)
+const {
+  canonConnected,
+  isCapturingCanon,
+  liveStreamUrl,
+  probeStatus,
+  captureCanonPhoto,
+  abortRequests,
+} = useCanonBridge()
+
+const isCanonBusy = computed(
+  () => isCapturingCanon.value || isProcessingCanon.value,
+)
+
+const activeCanonLiveUrl = computed(() =>
+  cameraSource.value === 'canon'
+    ? `${liveStreamUrl.value}?s=${canonStreamKey.value}`
+    : '',
+)
+
+const isCameraReady = computed(() =>
+  cameraSource.value === 'canon'
+    ? canonConnected.value && !canonStreamLost.value
+    : Boolean(mediaStream.value),
+)
+
 const onVideoMetadata = () => {
   // Selalu kunci rasio viewfinder photobooth ke 16:9 widescreen
   cameraAspect.value = 16 / 9
@@ -436,7 +527,26 @@ const filterMap = {
 }
 
 let countdownTimer = null
+let isUnmounted = false
+let cameraStartGen = 0
+const pendingTimers = new Set()
 const canvas = document.createElement('canvas')
+
+function scheduleTimer(fn, ms) {
+  const id = setTimeout(() => {
+    pendingTimers.delete(id)
+    if (!isUnmounted) fn()
+  }, ms)
+  pendingTimers.add(id)
+  return id
+}
+
+function clearTimers() {
+  for (const id of pendingTimers) {
+    clearTimeout(id)
+  }
+  pendingTimers.clear()
+}
 
 function playBeep(isHigh = false) {
   if (!props.soundEnabled) return
@@ -500,7 +610,7 @@ function playShutter() {
 }
 
 const startCapture = () => {
-  if (!mediaStream.value || cameraError.value) return
+  if (!isCameraReady.value || cameraError.value || isCanonBusy.value) return
   if ((props.totalFoto >= props.maxPhotos && props.retakeIndex === null) || isCounting.value) return
 
   if (timerDuration.value <= 0) {
@@ -525,16 +635,179 @@ const startCapture = () => {
   }, 1000)
 }
 
-const triggerCapture = () => {
+const triggerCapture = async () => {
+  if (cameraSource.value === 'canon') {
+    isCounting.value = false
+    countdown.value = null
+    await takeCanonSnapshot()
+    return
+  }
+
   isFlash.value = true
   playShutter()
   takeSnapshot()
 
-  setTimeout(() => {
+  scheduleTimer(() => {
     isFlash.value = false
     isCounting.value = false
     countdown.value = null
   }, 300)
+}
+
+const drawCenterCrop16x9 = (source, width, height, mirror) => {
+  const targetAspect = 16 / 9
+  const sourceAspect = width / height
+  let srcX = 0
+  let srcY = 0
+  let srcW = width
+  let srcH = height
+
+  if (sourceAspect < targetAspect) {
+    srcH = Math.round(width / targetAspect)
+    srcY = Math.round((height - srcH) / 2)
+  } else if (sourceAspect > targetAspect) {
+    srcW = Math.round(height * targetAspect)
+    srcX = Math.round((width - srcW) / 2)
+  }
+
+  canvas.width = srcW
+  canvas.height = srcH
+  const ctx = canvas.getContext('2d')
+  if (!ctx) {
+    throw new Error('Konteks grafis canvas 2D tidak tersedia.')
+  }
+
+  ctx.save()
+  if (mirror) {
+    ctx.translate(canvas.width, 0)
+    ctx.scale(-1, 1)
+  }
+
+  const filterCss = filterMap[selectedFilter.value]
+  if (filterCss && filterCss !== 'none') {
+    ctx.filter = filterCss
+  }
+
+  ctx.drawImage(source, srcX, srcY, srcW, srcH, 0, 0, canvas.width, canvas.height)
+  ctx.restore()
+}
+
+const decodeBlobToDrawable = async (blob) => {
+  if (typeof createImageBitmap === 'function') {
+    const bitmap = await createImageBitmap(blob)
+    return {
+      source: bitmap,
+      width: bitmap.width,
+      height: bitmap.height,
+      cleanup: () => bitmap.close(),
+    }
+  }
+  const objectUrl = URL.createObjectURL(blob)
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const el = new Image()
+      el.onload = () => resolve(el)
+      el.onerror = () => reject(new Error('Gagal membaca file gambar dari kamera Canon.'))
+      el.src = objectUrl
+    })
+    return {
+      source: img,
+      width: img.naturalWidth || img.width,
+      height: img.naturalHeight || img.height,
+      cleanup: () => URL.revokeObjectURL(objectUrl),
+    }
+  } catch (err) {
+    URL.revokeObjectURL(objectUrl)
+    throw err
+  }
+}
+
+const takeCanonSnapshot = async () => {
+  if (isProcessingCanon.value) return
+  isProcessingCanon.value = true
+  snapshotError.value = null
+  try {
+    const photo = await captureCanonPhoto()
+    if (isUnmounted) return
+    isFlash.value = true
+    playShutter()
+    const decoded = await decodeBlobToDrawable(photo.blob)
+    try {
+      if (isUnmounted) return
+      // Hasil Canon tidak di-mirror agar teks dan posisi subjek tetap natural
+      drawCenterCrop16x9(decoded.source, decoded.width, decoded.height, false)
+      const snapshotUrl = canvas.toDataURL('image/jpeg', 0.94)
+      emit('capture', { url: snapshotUrl })
+    } finally {
+      decoded.cleanup()
+    }
+    scheduleTimer(() => {
+      isFlash.value = false
+    }, 300)
+  } catch (err) {
+    isFlash.value = false
+    if (isUnmounted || err?.name === 'AbortError') return
+    snapshotError.value =
+      err?.message || 'Gagal memotret dengan kamera Canon. Coba lagi atau kembali ke webcam.'
+    if (err?.status === 503 || err?.status === 0) {
+      canonStreamLost.value = true
+      cameraError.value = {
+        type: 'canon-disconnected',
+        title: 'Kamera Canon Tidak Terhubung',
+        message: snapshotError.value,
+        actionText:
+          'Periksa kabel USB kamera Canon dan aplikasi Prithalize Cam, lalu klik Coba Lagi atau Kembali ke Webcam.',
+        details: err?.message || 'Canon bridge unavailable',
+      }
+      emit('cameraError', cameraError.value)
+    }
+  } finally {
+    isProcessingCanon.value = false
+  }
+}
+
+const selectCameraSource = async (nextSource) => {
+  if (nextSource === cameraSource.value || isCanonBusy.value) return
+  snapshotError.value = null
+  cameraError.value = null
+
+  if (nextSource === 'canon') {
+    const status = await probeStatus()
+    if (isUnmounted) return
+    if (!status || status.camera !== 'connected') {
+      snapshotError.value =
+        'Kamera Canon tidak terdeteksi di bridge lokal. Tetap menggunakan webcam.'
+      return
+    }
+    cameraStartGen += 1
+    stopCameraTracks()
+    isLoadingCamera.value = false
+    canonStreamLost.value = false
+    canonStreamKey.value += 1
+    cameraSource.value = 'canon'
+    emit('cameraReady')
+    return
+  }
+
+  // Kembali ke webcam: kosongkan src MJPEG Canon lalu mulai ulang getUserMedia
+  cameraSource.value = 'webcam'
+  canonStreamLost.value = false
+  await startCamera()
+}
+
+const handleCanonStreamError = () => {
+  if (isUnmounted || cameraSource.value !== 'canon' || isCanonBusy.value) return
+  canonStreamLost.value = true
+  cameraError.value = {
+    type: 'canon-stream-lost',
+    title: 'Koneksi Live View Canon Terputus',
+    message:
+      'Stream Live View dari bridge kamera Canon terputus. Kabel kamera mungkin terlepas.',
+    actionText:
+      'Sambungkan kembali kamera Canon lalu klik Coba Lagi, atau klik Kembali ke Webcam tanpa muat ulang halaman.',
+    details: `Stream terputus pada ${liveStreamUrl.value}`,
+  }
+  emit('cameraError', cameraError.value)
 }
 
 const takeSnapshot = () => {
@@ -550,47 +823,7 @@ const takeSnapshot = () => {
       throw new Error('Dimensi frame kamera tidak valid atau video belum termuat.')
     }
 
-    // Selalu pastikan hasil foto konsisten 16:9 sesuai rasio viewfinder photobooth
-    const targetAspect = 16 / 9
-    const videoAspect = width / height
-
-    let srcX = 0
-    let srcY = 0
-    let srcW = width
-    let srcH = height
-
-    if (videoAspect < targetAspect) {
-      // Video lebih vertikal dari 16:9 (contohnya video kamera HP saat portrait 9:16 atau 3:4)
-      // Ambil bagian tengah vertikal agar rasionya tepat 16:9
-      srcH = Math.round(width / targetAspect)
-      srcY = Math.round((height - srcH) / 2)
-    } else if (videoAspect > targetAspect) {
-      // Video lebih lebar dari 16:9
-      srcW = Math.round(height * targetAspect)
-      srcX = Math.round((width - srcW) / 2)
-    }
-
-    canvas.width = srcW
-    canvas.height = srcH
-    const ctx = canvas.getContext('2d')
-    if (!ctx) {
-      throw new Error('Konteks grafis canvas 2D tidak tersedia.')
-    }
-
-    ctx.save()
-
-    if (isMirrored.value) {
-      ctx.translate(canvas.width, 0)
-      ctx.scale(-1, 1)
-    }
-
-    const filterCss = filterMap[selectedFilter.value]
-    if (filterCss && filterCss !== 'none') {
-      ctx.filter = filterCss
-    }
-
-    ctx.drawImage(video, srcX, srcY, srcW, srcH, 0, 0, canvas.width, canvas.height)
-    ctx.restore()
+    drawCenterCrop16x9(video, width, height, isMirrored.value)
 
     const snapshotUrl = canvas.toDataURL('image/png')
     emit('capture', {
@@ -599,7 +832,7 @@ const takeSnapshot = () => {
   } catch (err) {
     console.error('Gagal mengambil snapshot:', err)
     snapshotError.value = err.message || 'Terjadi kesalahan saat memotret'
-    setTimeout(() => {
+    scheduleTimer(() => {
       snapshotError.value = null
     }, 4000)
   }
@@ -689,6 +922,7 @@ const startCamera = async () => {
     return
   }
 
+  const startGen = ++cameraStartGen
   stopCameraTracks()
 
   isLoadingCamera.value = true
@@ -717,11 +951,21 @@ const startCamera = async () => {
       }
     }
 
+    // Hentikan segera bila komponen sudah unmount atau sumber pindah ke Canon saat getUserMedia menunggu
+    if (isUnmounted || startGen !== cameraStartGen || cameraSource.value !== 'webcam') {
+      stream.getTracks().forEach((track) => track.stop())
+      return
+    }
+
     mediaStream.value = stream
     isLoadingCamera.value = false
     cameraError.value = null
 
     await nextTick()
+    if (isUnmounted || startGen !== cameraStartGen || cameraSource.value !== 'webcam') {
+      stopCameraTracks()
+      return
+    }
     if (videoRef.value) {
       videoRef.value.srcObject = stream
       videoRef.value.onloadedmetadata = () => {
@@ -732,6 +976,7 @@ const startCamera = async () => {
     const [videoTrack] = stream.getVideoTracks()
     if (videoTrack) {
       videoTrack.onended = () => {
+        if (isUnmounted || cameraSource.value !== 'webcam') return
         mediaStream.value = null
         cameraError.value = {
           type: 'disconnected',
@@ -755,8 +1000,13 @@ const startCamera = async () => {
       }
     }
 
-    emit('cameraReady')
+    if (!isUnmounted && startGen === cameraStartGen && cameraSource.value === 'webcam') {
+      emit('cameraReady')
+    }
   } catch (error) {
+    if (isUnmounted || startGen !== cameraStartGen || cameraSource.value !== 'webcam') {
+      return
+    }
     console.error('Akses webcam tidak berhasil:', error)
     isLoadingCamera.value = false
     mediaStream.value = null
@@ -765,15 +1015,42 @@ const startCamera = async () => {
   }
 }
 
-const retryCamera = () => {
+const retryCamera = async () => {
+  if (cameraSource.value === 'canon') {
+    isLoadingCamera.value = true
+    cameraError.value = null
+    const status = await probeStatus()
+    isLoadingCamera.value = false
+    if (status && status.camera === 'connected') {
+      canonStreamLost.value = false
+      canonStreamKey.value += 1
+      emit('cameraReady')
+    } else {
+      canonStreamLost.value = true
+      cameraError.value = {
+        type: 'canon-disconnected',
+        title: 'Kamera Canon Tidak Terhubung',
+        message:
+          'Bridge kamera Canon belum mendeteksi kamera. Pastikan kamera menyala dan terhubung via USB.',
+        actionText:
+          'Cek aplikasi Prithalize Cam lalu klik Coba Lagi, atau klik Kembali ke Webcam.',
+        details: status?.error || 'Canon bridge not connected',
+      }
+      emit('cameraError', cameraError.value)
+    }
+    return
+  }
   startCamera()
 }
 
 const stopCamera = () => {
+  cameraStartGen += 1
+  clearTimers()
   if (countdownTimer) {
     clearInterval(countdownTimer)
     countdownTimer = null
   }
+  cameraSource.value = 'webcam'
   stopCameraTracks()
 }
 
@@ -783,7 +1060,7 @@ const onKeyDown = (e) => {
     if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
       return
     }
-    if (!mediaStream.value || cameraError.value || isCounting.value) {
+    if (!isCameraReady.value || cameraError.value || isCounting.value || isCanonBusy.value) {
       return
     }
     e.preventDefault()
@@ -793,10 +1070,13 @@ const onKeyDown = (e) => {
 
 onMounted(() => {
   startCamera()
+  probeStatus()
   window.addEventListener('keydown', onKeyDown)
 })
 
 onUnmounted(() => {
+  isUnmounted = true
+  abortRequests()
   stopCamera()
   window.removeEventListener('keydown', onKeyDown)
 })
@@ -844,7 +1124,8 @@ onUnmounted(() => {
     border-radius: 0 !important;
     box-shadow: none !important;
   }
-  .camera-retake-pip video {
+  .camera-retake-pip video,
+  .camera-retake-pip img {
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
@@ -866,7 +1147,8 @@ onUnmounted(() => {
     z-index: 25 !important;
     background: #000000 !important;
   }
-  .camera-retake-pip video {
+  .camera-retake-pip video,
+  .camera-retake-pip img {
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
