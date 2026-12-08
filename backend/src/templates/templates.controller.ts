@@ -56,7 +56,7 @@ const templateStorage = diskStorage({
 
 const backgroundInterceptorOptions = {
   storage: templateStorage,
-  limits: { fileSize: 15 * 1024 * 1024 },
+  limits: { fileSize: 50 * 1024 * 1024 },
   fileFilter: (
     _req: unknown,
     file: Express.Multer.File,
