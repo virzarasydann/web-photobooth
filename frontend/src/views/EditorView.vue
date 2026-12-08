@@ -146,6 +146,7 @@
     >
       <!-- Canvas (kiri) -->
       <div
+        ref="canvasWrapperRef"
         class="flex max-h-[85vh] min-h-[500px] overflow-auto rounded-xl border-2 border-[#153A2B] bg-[#FBF7EC] bg-[radial-gradient(#d8d0b8_1px,transparent_1px)] bg-[length:16px_16px] p-4 shadow-[4px_4px_0_#153A2B] lg:col-span-2"
       >
         <div
@@ -583,8 +584,49 @@ const gambarSelesaiDimuat = (e) => {
 }
 
 // 1. Handle Upload Gambar Background
+const canvasWrapperRef = ref(null)
 let previewObjectUrl = null
 let editLoadGen = 0
+let nativeImageWidth = 600
+let nativeImageHeight = 800
+let stageScale = 1
+let wrapperResizeObserver = null
+
+const computeFitScale = (width, height) => {
+  const wrapper = canvasWrapperRef.value
+  const availWidth = Math.max(
+    240,
+    (wrapper?.clientWidth || 640) - 40,
+  )
+  const maxHeightFromViewport =
+    typeof window !== 'undefined'
+      ? Math.floor(window.innerHeight * 0.85) - 40
+      : 680
+  const availHeight = Math.max(420, maxHeightFromViewport)
+  return Math.min(availWidth / width, availHeight / height, 1)
+}
+
+const syncSlotVisualStroke = () => {
+  const strokeWidth = Math.max(1.5, 2 / stageScale)
+  const dash = [8 / stageScale, 4 / stageScale]
+  Object.values(daftarNode).forEach((node) => {
+    node.strokeWidth(strokeWidth)
+    node.dash(dash)
+  })
+}
+
+const fitStageToWrapper = () => {
+  if (!stage || !nativeImageWidth || !nativeImageHeight) return
+  stageScale = computeFitScale(
+    nativeImageWidth,
+    nativeImageHeight,
+  )
+  stage.width(Math.max(1, Math.round(nativeImageWidth * stageScale)))
+  stage.height(Math.max(1, Math.round(nativeImageHeight * stageScale)))
+  stage.scale({ x: stageScale, y: stageScale })
+  syncSlotVisualStroke()
+  layer?.batchDraw()
+}
 
 const revokePreviewObjectUrl = () => {
   if (previewObjectUrl) {
@@ -621,18 +663,22 @@ const initKonvaStage = (bgImg) => {
 
   const width = bgImg.naturalWidth || 600
   const height = bgImg.naturalHeight || 800
+  nativeImageWidth = width
+  nativeImageHeight = height
+  stageScale = computeFitScale(width, height)
 
-  // Buat Stage & Layer
+  // Buat Stage & Layer dengan skala fit-to-preview (koordinat slot tetap piksel asli)
   stage = new Konva.Stage({
     container: 'canvas-container',
-    width: width,
-    height: height,
+    width: Math.max(1, Math.round(width * stageScale)),
+    height: Math.max(1, Math.round(height * stageScale)),
   })
+  stage.scale({ x: stageScale, y: stageScale })
 
   layer = new Konva.Layer()
   stage.add(layer)
 
-  // Tambah Gambar Background
+  // Tambah Gambar Background dalam ukuran asli gambar
   const bgKonva = new Konva.Image({
     x: 0,
     y: 0,
@@ -647,8 +693,13 @@ const initKonvaStage = (bgImg) => {
     rotateEnabled: false,
     keepRatio: false,
     boundBoxFunc: (oldBox, newBox) => {
-      if (newBox.width < 30 || newBox.height < 30)
+      const minBoxPx = Math.max(12, 30 * stageScale)
+      if (
+        newBox.width < minBoxPx ||
+        newBox.height < minBoxPx
+      ) {
         return oldBox
+      }
       return newBox
     },
   })
@@ -707,32 +758,71 @@ const addSlot = (bentuk) => {
   if (!layer) return
 
   const slotId = Date.now()
-  const geser = slots.value.length * 20
+  const step = Math.round(
+    Math.max(
+      16,
+      Math.min(nativeImageWidth, nativeImageHeight) * 0.03,
+    ),
+  )
+  const geser = slots.value.length * step
+  const strokeWidth = Math.max(1.5, 2 / stageScale)
+  const dash = [8 / stageScale, 4 / stageScale]
   let node = null
 
   if (bentuk === 'bulat') {
+    const radius = Math.round(
+      Math.max(
+        30,
+        Math.min(nativeImageWidth, nativeImageHeight) * 0.14,
+      ),
+    )
+    const cx = Math.min(
+      radius + step + geser,
+      Math.max(radius, nativeImageWidth - radius),
+    )
+    const cy = Math.min(
+      radius + step + geser,
+      Math.max(radius, nativeImageHeight - radius),
+    )
     // Lingkaran: x dan y adalah titik tengahnya
     node = new Konva.Circle({
-      x: 130 + geser,
-      y: 130 + geser,
-      radius: 80,
+      x: cx,
+      y: cy,
+      radius,
       fill: 'rgba(252, 192, 70, 0.45)',
       stroke: '#153A2B',
-      strokeWidth: 2,
-      dash: [8, 4],
+      strokeWidth,
+      dash,
       draggable: true,
     })
   } else {
+    const defaultW = Math.round(
+      Math.max(60, nativeImageWidth * 0.45),
+    )
+    const defaultH = Math.round(
+      Math.max(
+        60,
+        Math.min(nativeImageHeight * 0.22, defaultW * 0.75),
+      ),
+    )
+    const x = Math.min(
+      step + geser,
+      Math.max(0, nativeImageWidth - defaultW),
+    )
+    const y = Math.min(
+      step + geser,
+      Math.max(0, nativeImageHeight - defaultH),
+    )
     // Kotak: x dan y adalah pojok kiri atas
     node = new Konva.Rect({
-      x: 50 + geser,
-      y: 50 + geser,
-      width: 150,
-      height: 200,
+      x,
+      y,
+      width: defaultW,
+      height: defaultH,
       fill: 'rgba(252, 192, 70, 0.45)',
       stroke: '#153A2B',
-      strokeWidth: 2,
-      dash: [8, 4],
+      strokeWidth,
+      dash,
       draggable: true,
     })
   }
@@ -877,6 +967,8 @@ const muatDaftarTemplate = async () => {
 
 const muatSlotDariConfig = (configs) => {
   if (!Array.isArray(configs) || !layer) return
+  const strokeWidth = Math.max(1.5, 2 / stageScale)
+  const dash = [8 / stageScale, 4 / stageScale]
   for (let i = 0; i < configs.length; i++) {
     const cfg = configs[i]
     const bentuk = cfg.shape === 'circle' ? 'bulat' : 'kotak'
@@ -893,8 +985,8 @@ const muatSlotDariConfig = (configs) => {
         radius,
         fill: 'rgba(252, 192, 70, 0.45)',
         stroke: '#153A2B',
-        strokeWidth: 2,
-        dash: [8, 4],
+        strokeWidth,
+        dash,
         draggable: true,
       })
     } else {
@@ -905,8 +997,8 @@ const muatSlotDariConfig = (configs) => {
         height: Math.max(30, Math.round(cfg.height)),
         fill: 'rgba(252, 192, 70, 0.45)',
         stroke: '#153A2B',
-        strokeWidth: 2,
-        dash: [8, 4],
+        strokeWidth,
+        dash,
         draggable: true,
       })
     }
@@ -1129,10 +1221,25 @@ const hapusTemplateItem = async (item) => {
 
 onMounted(() => {
   muatDaftarTemplate()
+  if (
+    typeof ResizeObserver !== 'undefined' &&
+    canvasWrapperRef.value
+  ) {
+    wrapperResizeObserver = new ResizeObserver(() => {
+      fitStageToWrapper()
+    })
+    wrapperResizeObserver.observe(canvasWrapperRef.value)
+  }
+  window.addEventListener('resize', fitStageToWrapper)
 })
 
 onUnmounted(() => {
   revokePreviewObjectUrl()
+  if (wrapperResizeObserver) {
+    wrapperResizeObserver.disconnect()
+    wrapperResizeObserver = null
+  }
+  window.removeEventListener('resize', fitStageToWrapper)
   if (stage) stage.destroy()
 })
 </script>
