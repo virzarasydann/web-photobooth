@@ -2,26 +2,13 @@
 // Contract inferred from the live database schema. Edit as needed, then run `prisma contract emit`.
 
 namespace public {
-  model Templates {
-    id            Uuid                                        @id(map: "templates_pkey") @default(sql`gen_random_uuid()`)
-    name          String(storage: varchar, length: 20)?
-    description   String?
-    backgroundUrl String?                                     @map("background_url")
-    slot          Int?
-    slotConfigs   Json?                                       @map("slot_configs")
-    createdAt     DateTime(storage: timestamp, precision: 6)? @default(now()) @map("created_at")
-    updatedAt     DateTime(storage: timestamp, precision: 6)? @default(now()) @map("updated_at")
-    galleries     Galleries[]
-
-    @@map("templates")
-  }
-
   model Roles {
     id        Uuid                                        @id(map: "roles_pkey") @default(sql`gen_random_uuid()`)
     name      String(storage: varchar, length: 20)?
     status    pg.enum(StatusEnum)?
     createdAt DateTime(storage: timestamp, precision: 6)? @default(now()) @map("created_at")
     updatedAt DateTime(storage: timestamp, precision: 6)? @default(now()) @map("updated_at")
+    roleMenus RoleMenus[]
     users     Users[]
 
     @@map("roles")
@@ -38,9 +25,33 @@ namespace public {
     updatedAt       DateTime(storage: timestamp, precision: 6)? @default(now()) @map("updated_at")
     galleries       Galleries[]
     historiesLogAis HistoriesLogAi[]
+    templates       Templates[]
     roles           Roles?                                      @relation(fields: [idRole], references: [id], map: "users_id_role_fkey", index: false)
 
     @@map("users")
+  }
+
+  model Templates {
+    id            Uuid                                        @id(map: "templates_pkey") @default(sql`gen_random_uuid()`)
+    name          String(storage: varchar, length: 20)?
+    description   String?
+    backgroundUrl String?                                     @map("background_url")
+    slot          Int?
+    slotConfigs   Json?                                       @map("slot_configs")
+    createdAt     DateTime(storage: timestamp, precision: 6)? @default(now()) @map("created_at")
+    updatedAt     DateTime(storage: timestamp, precision: 6)? @default(now()) @map("updated_at")
+    status        String(storage: varchar, length: 20)        @default("draft")
+    accessLevel   String(storage: varchar, length: 20)        @default("user") @map("access_level")
+    ownerId       Uuid?                                       @map("owner_id")
+    isOverlay     Boolean                                     @default(false) @map("is_overlay")
+    galleries     Galleries[]
+    owner         Users?                                      @relation(fields: [ownerId], references: [id], onDelete: SetNull, map: "templates_owner_id_fk")
+
+    @@index([ownerId], map: "templates_owner_id_idx")
+    @@index([status, accessLevel], map: "templates_status_access_user_idx")
+    @@check(expression: sql`((access_level)::text = ANY ((ARRAY['guest'::character varying, 'user'::character varying])::text[]))`, map: "templates_access_user_check")
+    @@check(expression: sql`((status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying, 'disabled'::character varying])::text[]))`, map: "templates_status_check")
+    @@map("templates")
   }
 
   model Galleries {
@@ -68,6 +79,28 @@ namespace public {
     @@map("histories_log_ai")
   }
 
+  model Menus {
+    id           Uuid                                       @id(map: "menus_pkey") @default(sql`gen_random_uuid()`)
+    code         String(storage: varchar, length: 50)       @unique(map: "menus_code_key")
+    label        String(storage: varchar, length: 50)
+    path         String(storage: varchar, length: 100)
+    icon         String(storage: varchar, length: 50)
+    section      String(storage: varchar, length: 20)
+    sortOrder    Int                                        @default(0) @map("sort_order")
+    badgeText    String(storage: varchar, length: 20)?      @map("badge_text")
+    badgeVariant String(storage: varchar, length: 20)?      @map("badge_variant")
+    activePaths  Jsonb                                      @default(json`[]`) @map("active_paths")
+    isActive     Boolean                                    @default(true) @map("is_active")
+    createdAt    DateTime(storage: timestamp, precision: 6) @default(now()) @map("created_at")
+    updatedAt    DateTime(storage: timestamp, precision: 6) @default(now()) @map("updated_at")
+    roleMenus    RoleMenus[]
+
+    @@check(expression: sql`(jsonb_typeof(active_paths) = 'array'::text)`, map: "menus_active_paths_check")
+    @@check(expression: sql`((path)::text ~~ '/%'::text)`, map: "menus_path_check")
+    @@check(expression: sql`((section)::text = ANY ((ARRAY['utama'::character varying, 'admin'::character varying, 'superadmin'::character varying])::text[]))`, map: "menus_section_check")
+    @@map("menus")
+  }
+
   model Package {
     id          Uuid                                  @id(map: "package_pkey") @default(sql`gen_random_uuid()`)
     name        String(storage: varchar, length: 100)
@@ -88,6 +121,20 @@ namespace public {
     value Float(storage: float4)?
 
     @@map("playing_with_neon")
+  }
+
+  model RoleMenus {
+    idRole Uuid  @map("id_role")
+    idMenu Uuid  @map("id_menu")
+    menus  Menus @relation(fields: [idMenu], references: [id], onDelete: Cascade, map: "role_menus_id_menu_fkey")
+    roles  Roles @relation(fields: [idRole], references: [id], onDelete: Cascade, map: "role_menus_id_role_fkey", index: "role_menus_pkey")
+
+    @@id([idRole, idMenu], map: "role_menus_pkey")
+    @@index([idMenu], map: "role_menus_id_menu_idx")
+    @@map("role_menus")
+  }
+
+  extension pgcrypto {
   }
 
   native_enum StatusData {
