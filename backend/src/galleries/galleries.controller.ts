@@ -51,7 +51,7 @@ export class GalleriesController {
   @UseInterceptors(
     FileInterceptor('file', {
       storage,
-      limits: { fileSize: 15 * 1024 * 1024 }, // 15MB
+      limits: { fileSize: 50 * 1024 * 1024 }, // 50MB
       fileFilter: (req, file, cb) => {
         if (!file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
           return cb(
@@ -91,7 +91,7 @@ export class GalleriesController {
   @UseInterceptors(
     FileInterceptor('file', {
       storage,
-      limits: { fileSize: 15 * 1024 * 1024 },
+      limits: { fileSize: 50 * 1024 * 1024 },
       fileFilter: (req, file, cb) => {
         if (file && !file.mimetype.match(/\/(jpg|jpeg|png|webp)$/)) {
           return cb(
