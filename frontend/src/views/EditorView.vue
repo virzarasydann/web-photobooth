@@ -86,6 +86,23 @@
           </svg>
           Bulat
         </button>
+
+        <!-- Toggle deteksi otomatis kotak putih/transparan saat klik gambar -->
+        <button
+          type="button"
+          @click="modeKlikArea = !modeKlikArea"
+          :disabled="!isBackgroundLoaded"
+          :aria-pressed="modeKlikArea"
+          class="flex items-center gap-2 rounded-lg border-2 border-[#153A2B] px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40"
+          :class="
+            modeKlikArea
+              ? 'bg-[#FCC046] hover:bg-[#f5b52f]'
+              : 'bg-white hover:bg-[#E6F0EB]'
+          "
+          title="Aktifkan agar klik pada area putih atau transparan di gambar langsung membuat slot persegi"
+        >
+          Klik Area Putih: {{ modeKlikArea ? 'Aktif' : 'Nonaktif' }}
+        </button>
       </div>
 
       <div class="ml-auto flex items-center gap-2">
@@ -153,6 +170,7 @@
           v-show="isBackgroundLoaded"
           id="canvas-container"
           class="m-auto bg-white shadow-[0_4px_16px_rgba(21,58,43,0.25)]"
+          :class="modeKlikArea ? 'cursor-crosshair' : ''"
         ></div>
 
         <div
@@ -262,13 +280,22 @@
                     : 'Kotak'
                 }}
               </span>
-              <button
-                type="button"
-                @click.stop="removeSlot(index)"
-                class="font-semibold text-[#B42318] hover:underline"
-              >
-                Hapus
-              </button>
+              <div class="flex items-center gap-3">
+                <button
+                  type="button"
+                  @click.stop="duplicateSlot(index)"
+                  class="font-semibold text-[#153A2B] hover:underline"
+                >
+                  Duplikat
+                </button>
+                <button
+                  type="button"
+                  @click.stop="removeSlot(index)"
+                  class="font-semibold text-[#B42318] hover:underline"
+                >
+                  Hapus
+                </button>
+              </div>
             </div>
             <p class="mt-1 font-mono text-[#5b6b64]">
               x {{ slotItem.x }} · y {{ slotItem.y }} ·
@@ -523,6 +550,10 @@ import {
   fetchMyTemplates,
   updateTemplate,
 } from '@/utils/templatesApi.js'
+import {
+  computeDuplicateSlotRect,
+  detectLightOrTransparentBox,
+} from '@/utils/slotRegionDetect.js'
 
 const isSuperAdmin = computed(
   () => getUserRole() === ROLE.SUPER_ADMIN,
@@ -585,12 +616,39 @@ const gambarSelesaiDimuat = (e) => {
 
 // 1. Handle Upload Gambar Background
 const canvasWrapperRef = ref(null)
+const modeKlikArea = ref(true)
 let previewObjectUrl = null
 let editLoadGen = 0
 let nativeImageWidth = 600
 let nativeImageHeight = 800
 let stageScale = 1
 let wrapperResizeObserver = null
+let bgPixelData = null
+let bgPixelScale = 1
+let nextSlotId = 1
+
+const prepareBackgroundPixelData = (bgImg, width, height) => {
+  bgPixelData = null
+  bgPixelScale = 1
+  try {
+    const maxSide = 1024
+    const scale = Math.min(1, maxSide / Math.max(width, height))
+    const workW = Math.max(1, Math.round(width * scale))
+    const workH = Math.max(1, Math.round(height * scale))
+    const offscreen = document.createElement('canvas')
+    offscreen.width = workW
+    offscreen.height = workH
+    const ctx = offscreen.getContext('2d', {
+      willReadFrequently: true,
+    })
+    if (!ctx) return
+    ctx.drawImage(bgImg, 0, 0, workW, workH)
+    bgPixelData = ctx.getImageData(0, 0, workW, workH)
+    bgPixelScale = scale
+  } catch {
+    bgPixelData = null
+  }
+}
 
 const computeFitScale = (width, height) => {
   const wrapper = canvasWrapperRef.value
@@ -666,6 +724,7 @@ const initKonvaStage = (bgImg) => {
   nativeImageWidth = width
   nativeImageHeight = height
   stageScale = computeFitScale(width, height)
+  prepareBackgroundPixelData(bgImg, width, height)
 
   // Buat Stage & Layer dengan skala fit-to-preview (koordinat slot tetap piksel asli)
   stage = new Konva.Stage({
@@ -705,13 +764,71 @@ const initKonvaStage = (bgImg) => {
   })
   layer.add(transformer)
 
-  // Batalkan pilihan saat klik background kosong
+  // Klik background: deteksi kotak putih/transparan jika mode aktif, atau batalkan pilihan
   stage.on('click tap', (e) => {
-    if (e.target === bgKonva) {
-      transformer.nodes([])
-      slotTerpilih.value = null
-      layer.batchDraw()
+    if (e.target !== bgKonva) return
+
+    if (modeKlikArea.value && bgPixelData) {
+      const pointer = stage.getPointerPosition()
+      if (pointer) {
+        const nativeX = pointer.x / stageScale
+        const nativeY = pointer.y / stageScale
+        const detected = detectLightOrTransparentBox(
+          bgPixelData,
+          nativeX * bgPixelScale,
+          nativeY * bgPixelScale,
+        )
+        if (detected.ok) {
+          const rect = {
+            x: Math.max(0, Math.round(detected.x / bgPixelScale)),
+            y: Math.max(0, Math.round(detected.y / bgPixelScale)),
+            width: Math.max(
+              30,
+              Math.round(detected.width / bgPixelScale),
+            ),
+            height: Math.max(
+              30,
+              Math.round(detected.height / bgPixelScale),
+            ),
+          }
+          // Jika slot dengan posisi hampir sama sudah ada, pilih slot tersebut
+          const existing = slots.value.find(
+            (s) =>
+              Math.abs(s.x - rect.x) <= 15 &&
+              Math.abs(s.y - rect.y) <= 15 &&
+              Math.abs(s.width - rect.width) <= 20 &&
+              Math.abs(s.height - rect.height) <= 20,
+          )
+          if (existing) {
+            pilihSlot(existing.id)
+            return
+          }
+          pesanSimpan.value = ''
+          createSlotNode({
+            bentuk: 'kotak',
+            x: rect.x,
+            y: rect.y,
+            width: rect.width,
+            height: rect.height,
+            selectAfter: true,
+          })
+          return
+        }
+        if (detected.reason === 'too-large') {
+          simpanBerhasil.value = false
+          pesanSimpan.value =
+            'Area putih terhubung ke tepi gambar. Klik di dalam kotak foto yang dibatasi bingkai, atau tambah slot manual.'
+        } else if (detected.reason === 'too-small') {
+          simpanBerhasil.value = false
+          pesanSimpan.value =
+            'Area yang diklik terlalu kecil untuk dijadikan slot.'
+        }
+      }
     }
+
+    transformer.nodes([])
+    slotTerpilih.value = null
+    layer.batchDraw()
   })
 
   isBackgroundLoaded.value = true
@@ -753,11 +870,89 @@ const pilihSlot = (slotId) => {
   layer.batchDraw()
 }
 
+const createSlotNode = ({
+  bentuk,
+  x,
+  y,
+  width,
+  height,
+  selectAfter = true,
+}) => {
+  if (!layer) return null
+
+  const slotId = nextSlotId++
+  const strokeWidth = Math.max(1.5, 2 / stageScale)
+  const dash = [8 / stageScale, 4 / stageScale]
+  let node = null
+
+  if (bentuk === 'bulat') {
+    const radius = Math.max(
+      15,
+      Math.round(Math.min(width, height) / 2),
+    )
+    node = new Konva.Circle({
+      x: Math.round(x + radius),
+      y: Math.round(y + radius),
+      radius,
+      fill: 'rgba(252, 192, 70, 0.45)',
+      stroke: '#153A2B',
+      strokeWidth,
+      dash,
+      draggable: true,
+    })
+  } else {
+    node = new Konva.Rect({
+      x: Math.round(x),
+      y: Math.round(y),
+      width: Math.max(30, Math.round(width)),
+      height: Math.max(30, Math.round(height)),
+      fill: 'rgba(252, 192, 70, 0.45)',
+      stroke: '#153A2B',
+      strokeWidth,
+      dash,
+      draggable: true,
+    })
+  }
+
+  node.on('click tap', () => pilihSlot(slotId))
+  node.on('dragstart', () => pilihSlot(slotId))
+  node.on('dragend', () => updateSlotState(slotId))
+  node.on('transformend', () => {
+    if (bentuk === 'bulat') {
+      const radiusBaru = node.radius() * node.scaleX()
+      node.radius(Math.round(Math.max(15, radiusBaru)))
+    } else {
+      const lebarBaru = node.width() * node.scaleX()
+      const tinggiBaru = node.height() * node.scaleY()
+      node.width(Math.round(Math.max(30, lebarBaru)))
+      node.height(Math.round(Math.max(30, tinggiBaru)))
+    }
+    node.scaleX(1)
+    node.scaleY(1)
+    updateSlotState(slotId)
+  })
+
+  layer.add(node)
+  daftarNode[slotId] = node
+  slots.value.push({
+    id: slotId,
+    bentuk,
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+  })
+  updateSlotState(slotId)
+  if (selectAfter) {
+    pilihSlot(slotId)
+  }
+  return slotId
+}
+
 // 4. Tambah slot baru, bentuknya 'kotak' atau 'bulat'
 const addSlot = (bentuk) => {
   if (!layer) return
 
-  const slotId = Date.now()
   const step = Math.round(
     Math.max(
       16,
@@ -765,35 +960,29 @@ const addSlot = (bentuk) => {
     ),
   )
   const geser = slots.value.length * step
-  const strokeWidth = Math.max(1.5, 2 / stageScale)
-  const dash = [8 / stageScale, 4 / stageScale]
-  let node = null
 
   if (bentuk === 'bulat') {
-    const radius = Math.round(
+    const diameter = Math.round(
       Math.max(
-        30,
-        Math.min(nativeImageWidth, nativeImageHeight) * 0.14,
+        60,
+        Math.min(nativeImageWidth, nativeImageHeight) * 0.28,
       ),
     )
-    const cx = Math.min(
-      radius + step + geser,
-      Math.max(radius, nativeImageWidth - radius),
+    const x = Math.min(
+      step + geser,
+      Math.max(0, nativeImageWidth - diameter),
     )
-    const cy = Math.min(
-      radius + step + geser,
-      Math.max(radius, nativeImageHeight - radius),
+    const y = Math.min(
+      step + geser,
+      Math.max(0, nativeImageHeight - diameter),
     )
-    // Lingkaran: x dan y adalah titik tengahnya
-    node = new Konva.Circle({
-      x: cx,
-      y: cy,
-      radius,
-      fill: 'rgba(252, 192, 70, 0.45)',
-      stroke: '#153A2B',
-      strokeWidth,
-      dash,
-      draggable: true,
+    createSlotNode({
+      bentuk: 'bulat',
+      x,
+      y,
+      width: diameter,
+      height: diameter,
+      selectAfter: true,
     })
   } else {
     const defaultW = Math.round(
@@ -813,58 +1002,34 @@ const addSlot = (bentuk) => {
       step + geser,
       Math.max(0, nativeImageHeight - defaultH),
     )
-    // Kotak: x dan y adalah pojok kiri atas
-    node = new Konva.Rect({
+    createSlotNode({
+      bentuk: 'kotak',
       x,
       y,
       width: defaultW,
       height: defaultH,
-      fill: 'rgba(252, 192, 70, 0.45)',
-      stroke: '#153A2B',
-      strokeWidth,
-      dash,
-      draggable: true,
+      selectAfter: true,
     })
   }
+}
 
-  // Klik atau mulai geser = pilih slot ini
-  node.on('click tap', () => pilihSlot(slotId))
-  node.on('dragstart', () => pilihSlot(slotId))
-
-  // Selesai digeser: catat posisi barunya
-  node.on('dragend', () => updateSlotState(slotId))
-
-  // Selesai diubah ukurannya: catat ukuran barunya
-  node.on('transformend', () => {
-    if (bentuk === 'bulat') {
-      const radiusBaru = node.radius() * node.scaleX()
-      node.radius(Math.round(Math.max(15, radiusBaru)))
-    } else {
-      const lebarBaru = node.width() * node.scaleX()
-      const tinggiBaru = node.height() * node.scaleY()
-      node.width(Math.round(Math.max(30, lebarBaru)))
-      node.height(Math.round(Math.max(30, tinggiBaru)))
-    }
-    // Kembalikan skala ke 1 supaya ukuran tersimpan apa adanya
-    node.scaleX(1)
-    node.scaleY(1)
-    updateSlotState(slotId)
+// Duplikasi slot dengan ukuran persis sama untuk menjaga konsistensi bingkai
+const duplicateSlot = (index) => {
+  const source = slots.value[index]
+  if (!source || !layer) return
+  const nextRect = computeDuplicateSlotRect(
+    source,
+    nativeImageWidth,
+    nativeImageHeight,
+  )
+  createSlotNode({
+    bentuk: source.bentuk,
+    x: nextRect.x,
+    y: nextRect.y,
+    width: nextRect.width,
+    height: nextRect.height,
+    selectAfter: true,
   })
-
-  layer.add(node)
-  daftarNode[slotId] = node
-
-  // Simpan ke data Vue, angka x, y, width, height diisi oleh updateSlotState
-  slots.value.push({
-    id: slotId,
-    bentuk: bentuk,
-    x: 0,
-    y: 0,
-    width: 0,
-    height: 0,
-  })
-  updateSlotState(slotId)
-  pilihSlot(slotId)
 }
 
 // Salin posisi dan ukuran dari objek Konva ke data Vue
@@ -967,69 +1132,16 @@ const muatDaftarTemplate = async () => {
 
 const muatSlotDariConfig = (configs) => {
   if (!Array.isArray(configs) || !layer) return
-  const strokeWidth = Math.max(1.5, 2 / stageScale)
-  const dash = [8 / stageScale, 4 / stageScale]
   for (let i = 0; i < configs.length; i++) {
     const cfg = configs[i]
-    const bentuk = cfg.shape === 'circle' ? 'bulat' : 'kotak'
-    const slotId = Date.now() + i + 1
-    let node = null
-    if (bentuk === 'bulat') {
-      const radius = Math.max(
-        15,
-        Math.round(Math.min(cfg.width, cfg.height) / 2),
-      )
-      node = new Konva.Circle({
-        x: Math.round(cfg.x + radius),
-        y: Math.round(cfg.y + radius),
-        radius,
-        fill: 'rgba(252, 192, 70, 0.45)',
-        stroke: '#153A2B',
-        strokeWidth,
-        dash,
-        draggable: true,
-      })
-    } else {
-      node = new Konva.Rect({
-        x: Math.round(cfg.x),
-        y: Math.round(cfg.y),
-        width: Math.max(30, Math.round(cfg.width)),
-        height: Math.max(30, Math.round(cfg.height)),
-        fill: 'rgba(252, 192, 70, 0.45)',
-        stroke: '#153A2B',
-        strokeWidth,
-        dash,
-        draggable: true,
-      })
-    }
-    node.on('click tap', () => pilihSlot(slotId))
-    node.on('dragstart', () => pilihSlot(slotId))
-    node.on('dragend', () => updateSlotState(slotId))
-    node.on('transformend', () => {
-      if (bentuk === 'bulat') {
-        const radiusBaru = node.radius() * node.scaleX()
-        node.radius(Math.round(Math.max(15, radiusBaru)))
-      } else {
-        const lebarBaru = node.width() * node.scaleX()
-        const tinggiBaru = node.height() * node.scaleY()
-        node.width(Math.round(Math.max(30, lebarBaru)))
-        node.height(Math.round(Math.max(30, tinggiBaru)))
-      }
-      node.scaleX(1)
-      node.scaleY(1)
-      updateSlotState(slotId)
+    createSlotNode({
+      bentuk: cfg.shape === 'circle' ? 'bulat' : 'kotak',
+      x: Number(cfg.x) || 0,
+      y: Number(cfg.y) || 0,
+      width: Number(cfg.width) || 60,
+      height: Number(cfg.height) || 60,
+      selectAfter: false,
     })
-    layer.add(node)
-    daftarNode[slotId] = node
-    slots.value.push({
-      id: slotId,
-      bentuk,
-      x: 0,
-      y: 0,
-      width: 0,
-      height: 0,
-    })
-    updateSlotState(slotId)
   }
   layer.batchDraw()
 }
@@ -1068,6 +1180,7 @@ const mulaiEditTemplate = (item) => {
 
 const batalEdit = () => {
   revokePreviewObjectUrl()
+  bgPixelData = null
   editLoadGen += 1
   editingId.value = null
   editingBackgroundUrl.value = ''
@@ -1235,6 +1348,7 @@ onMounted(() => {
 
 onUnmounted(() => {
   revokePreviewObjectUrl()
+  bgPixelData = null
   if (wrapperResizeObserver) {
     wrapperResizeObserver.disconnect()
     wrapperResizeObserver = null
