@@ -1,0 +1,51 @@
+import { API_BASE_URL, apiRequest } from './apiClient.js'
+
+export function uploadSharePhoto(formData) {
+  return apiRequest('/galleries/share', {
+    method: 'POST',
+    body: formData,
+  })
+}
+
+export function fetchSharedPhoto(token) {
+  return apiRequest(`/galleries/share/${encodeURIComponent(token)}`, {
+    auth: false,
+  })
+}
+
+export function getSharedPhotoFileUrl(token, { download = false } = {}) {
+  const base = API_BASE_URL.replace(/\/+$/, '')
+  const encoded = encodeURIComponent(token)
+  return `${base}/galleries/share/${encoded}/file${download ? '?download=1' : ''}`
+}
+
+export function buildPublicShareUrl(token, options = {}) {
+  const rawBase =
+    options.envBaseUrl !== undefined
+      ? options.envBaseUrl
+      : import.meta.env?.VITE_PUBLIC_BASE_URL
+  const fallbackOrigin =
+    options.origin !== undefined
+      ? options.origin
+      : typeof window !== 'undefined'
+        ? window.location.origin
+        : ''
+  const base = String(rawBase || fallbackOrigin || '')
+    .trim()
+    .replace(/\/+$/, '')
+  return `${base}/hasil/${encodeURIComponent(token)}`
+}
+
+export function isLocalhostShareUrl(url) {
+  try {
+    const { hostname } = new URL(url)
+    return (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '::1' ||
+      hostname === '[::1]'
+    )
+  } catch {
+    return false
+  }
+}

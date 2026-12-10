@@ -82,51 +82,166 @@
     >
       <div
         v-if="daftarFoto.length > 0"
-        class="template-action-btn-row flex flex-col sm:flex-row items-center gap-2"
+        class="template-action-btn-row flex flex-col sm:flex-row sm:items-center gap-2"
       >
-        <button
-          type="button"
-          @click="unduhFoto"
-          class="template-btn-action w-full sm:flex-1 py-2 sm:py-2.5 px-3.5 rounded-xl text-xs font-semibold text-white bg-[#CD692C] hover:bg-[#B85820] transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-98"
+        <div
+          class="template-action-buttons flex flex-row items-center gap-2 flex-1 min-w-0"
         >
-          <svg
-            class="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            stroke-width="2"
+          <button
+            type="button"
+            @click="unduhFoto"
+            class="template-btn-action flex-1 min-w-0 py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold text-white bg-[#CD692C] hover:bg-[#B85820] transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-98 whitespace-nowrap"
           >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"
-            />
-          </svg>
-          <span class="btn-text-full">Unduh Strip Foto (.PNG)</span>
-          <span class="btn-text-short hidden">Unduh</span>
-        </button>
+            <svg
+              class="w-4 h-4 shrink-0"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"
+              />
+            </svg>
+            <span
+              class="btn-text-full"
+              :class="sesiSelesai ? 'sm:hidden' : ''"
+            >
+              Unduh Strip Foto (.PNG)
+            </span>
+            <span
+              class="btn-text-short"
+              :class="sesiSelesai ? 'hidden sm:inline' : 'hidden'"
+            >
+              Unduh
+            </span>
+          </button>
 
-        <button
-          type="button"
-          @click="cetakFoto"
-          class="template-btn-action w-full sm:w-auto py-2 sm:py-2.5 px-3.5 rounded-xl text-xs font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-gray-50 transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-1.5 active:scale-98"
-        >
-          <svg
-            class="w-4 h-4"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            stroke-width="2"
+          <button
+            type="button"
+            @click="cetakFoto"
+            class="template-btn-action shrink-0 py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-gray-50 transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-1.5 active:scale-98 whitespace-nowrap"
           >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"
-            />
-          </svg>
-          <span>Cetak</span>
-        </button>
+            <svg
+              class="w-4 h-4 shrink-0"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0 1 10.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0 .229 2.523a1.125 1.125 0 0 1-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0 0 21 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 0 0-1.913-.247M6.34 18H5.25A2.25 2.25 0 0 1 3 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 0 1 1.913-.247m10.5 0a48.536 48.536 0 0 0-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18 10.5h.008v.008H18V10.5Zm-3 0h.008v.008H15V10.5Z"
+              />
+            </svg>
+            <span>Cetak</span>
+          </button>
+        </div>
+
+        <div
+          v-if="sesiSelesai"
+          data-testid="qr-share-box"
+          class="template-qr-box w-full sm:w-[156px] sm:shrink-0 rounded-xl border border-[#DCE7E8] bg-white p-2 flex flex-row sm:flex-col items-center gap-2.5 sm:gap-1.5 shadow-2xs"
+        >
+          <template v-if="qrStatus === 'loading'">
+            <div
+              class="w-[128px] h-[128px] shrink-0 rounded-lg border border-[#DCE7E8] bg-[#F5F6F8] flex flex-col items-center justify-center gap-1.5 text-[#486153]"
+              role="status"
+            >
+              <span
+                class="w-5 h-5 rounded-full border-2 border-[#DCE7E8] border-t-[#2F523E] animate-spin"
+              ></span>
+              <span class="text-[11px] font-semibold">Menyiapkan QR...</span>
+            </div>
+            <div class="min-w-0 flex-1 sm:flex-none sm:text-center">
+              <p class="text-[11px] font-semibold text-[#1C2B22] leading-tight">
+                Menyiapkan QR
+              </p>
+              <p class="text-[10px] text-gray-500 mt-0.5 leading-snug sm:hidden">
+                Mengunggah hasil foto pada resolusi asli template.
+              </p>
+            </div>
+          </template>
+
+          <template v-else-if="qrStatus === 'ready' && qrDataUrl">
+            <div
+              class="w-[128px] h-[128px] shrink-0 rounded-lg bg-white border border-[#DCE7E8] p-1 flex items-center justify-center"
+            >
+              <img
+                :src="qrDataUrl"
+                alt="Kode QR untuk membuka hasil foto"
+                width="118"
+                height="118"
+                class="w-full h-full object-contain block"
+              />
+            </div>
+            <div
+              class="min-w-0 flex-1 sm:flex-none sm:w-full flex flex-col sm:items-center sm:text-center gap-1"
+            >
+              <p class="text-[11px] font-bold text-[#1C2B22] leading-tight">
+                Pindai untuk membuka foto
+              </p>
+              <div class="flex flex-wrap sm:justify-center items-center gap-1">
+                <a
+                  :href="qrShareUrl"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold text-[#2F523E] bg-[#F4F8F8] border border-[#DCE7E8] hover:bg-[#2F523E] hover:text-white transition-colors no-underline"
+                >
+                  Buka
+                </a>
+                <button
+                  type="button"
+                  @click="salinTautanQr"
+                  class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-gray-50 transition-colors cursor-pointer"
+                >
+                  {{ qrCopied ? 'Tersalin' : 'Salin Tautan' }}
+                </button>
+              </div>
+            </div>
+          </template>
+
+          <template v-else-if="qrStatus === 'error'">
+            <div
+              role="alert"
+              class="min-w-0 flex-1 sm:w-full flex flex-col sm:items-center sm:text-center gap-1.5"
+            >
+              <p class="text-[11px] font-semibold text-red-700 leading-snug">
+                {{ qrError }}
+              </p>
+              <p class="text-[10px] text-gray-500 leading-snug">
+                Unduh dan Cetak tetap bisa dipakai.
+              </p>
+              <button
+                type="button"
+                @click="cobaLagiQr"
+                class="inline-flex items-center justify-center px-2.5 py-1 rounded-xl text-[11px] font-semibold text-white bg-[#2F523E] hover:bg-[#244030] transition-colors cursor-pointer self-start sm:self-center"
+              >
+                Coba Lagi
+              </button>
+            </div>
+          </template>
+        </div>
       </div>
+
+      <p
+        v-if="sesiSelesai && qrStatus === 'ready'"
+        class="text-[10px] text-gray-600 text-center leading-snug"
+      >
+        Siapa pun dengan tautan ini dapat membuka foto selama 30 hari.
+      </p>
+      <p
+        v-if="sesiSelesai && qrStatus === 'ready' && qrIsLocalhost"
+        role="status"
+        class="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 text-center leading-snug"
+      >
+        QR ini mengarah ke localhost dan hanya bisa dibuka dari perangkat ini.
+      </p>
 
       <p
         class="template-helper-text text-[10px] md:text-[11px] text-gray-500 text-center"
@@ -149,9 +264,15 @@
 </template>
 
 <script setup>
-import { ref, watch, onMounted, onUnmounted } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import ListTemplateModal from './ListTemplateModal.vue'
 import Konva from 'konva'
+import QRCode from 'qrcode'
+import {
+  buildPublicShareUrl,
+  isLocalhostShareUrl,
+  uploadSharePhoto,
+} from '@/utils/galleriesApi.js'
 
 const props = defineProps({
   daftarFoto: {
@@ -192,6 +313,35 @@ const containerRef = ref(null)
 const canvasWrapperRef = ref(null)
 const template = ref(props.templateAktif || null)
 
+const qrStatus = ref('idle')
+const qrDataUrl = ref('')
+const qrShareUrl = ref('')
+const qrError = ref('')
+const qrCopied = ref(false)
+
+const UUID_V4_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+const jumlahSlotAktif = computed(() => {
+  const tmpl = template.value
+  if (!tmpl) return 0
+  if (Array.isArray(tmpl.slotsConfig) && tmpl.slotsConfig.length > 0) {
+    return tmpl.slotsConfig.length
+  }
+  return Number(tmpl.slot) || 0
+})
+
+const sesiSelesai = computed(() => {
+  const total = jumlahSlotAktif.value
+  if (total <= 0 || props.daftarFoto.length < total) return false
+  for (let i = 0; i < total; i++) {
+    if (!props.daftarFoto[i]) return false
+  }
+  return true
+})
+
+const qrIsLocalhost = computed(() => isLocalhostShareUrl(qrShareUrl.value))
+
 let stage = null
 let layer = null
 let resizeObserver = null
@@ -199,6 +349,44 @@ let renderId = 0 // penanda render terbaru
 let skalaSekarang = 1 // skala tampilan, dipakai saat unduh/cetak
 let nativeTemplateWidth = 0
 let nativeTemplateHeight = 0
+let uploadGeneration = 0
+let sidikTerunggah = null
+let sidikSedangProses = null
+let copyResetTimer = null
+
+const buatSidikHasil = () => {
+  const total = jumlahSlotAktif.value
+  return {
+    templateId: String(template.value?.id || ''),
+    bgUrl: String(template.value?.backgroundUrl || ''),
+    photos: props.daftarFoto.slice(0, total),
+  }
+}
+
+const sidikSama = (a, b) => {
+  if (!a || !b) return false
+  if (a.templateId !== b.templateId || a.bgUrl !== b.bgUrl) return false
+  if (a.photos.length !== b.photos.length) return false
+  for (let i = 0; i < a.photos.length; i++) {
+    if (a.photos[i] !== b.photos[i]) return false
+  }
+  return true
+}
+
+const resetQrState = (nextStatus = 'idle') => {
+  uploadGeneration++
+  sidikTerunggah = null
+  sidikSedangProses = null
+  qrStatus.value = nextStatus
+  qrDataUrl.value = ''
+  qrShareUrl.value = ''
+  qrError.value = ''
+  qrCopied.value = false
+  if (copyResetTimer) {
+    clearTimeout(copyResetTimer)
+    copyResetTimer = null
+  }
+}
 
 const loadImage = (src) => {
   return new Promise((resolve, reject) => {
@@ -294,6 +482,10 @@ const renderCanvas = async () => {
     )
   } catch (e) {
     console.error('Gagal memuat background template:', e)
+    if (myRenderId === renderId && sesiSelesai.value) {
+      qrStatus.value = 'error'
+      qrError.value = 'Gagal memuat gambar template untuk membuat QR.'
+    }
     return
   }
   // Kalau sudah ada render yang lebih baru, hentikan yang ini
@@ -358,6 +550,8 @@ const renderCanvas = async () => {
     nativeHeight,
   )
 
+  let adaFotoGagal = false
+
   for (let i = 0; i < daftarSlot.length; i++) {
     const slot = daftarSlot[i]
     const nomor = slot.slotIndex || i + 1
@@ -417,6 +611,7 @@ const renderCanvas = async () => {
           layer.add(konvaPhoto)
         }
       } catch (err) {
+        adaFotoGagal = true
         console.error(
           `Gagal render foto ke slot ${nomor}:`,
           err,
@@ -468,6 +663,97 @@ const renderCanvas = async () => {
   }
 
   layer.batchDraw()
+
+  if (myRenderId !== renderId) return
+  if (sesiSelesai.value) {
+    if (adaFotoGagal) {
+      qrStatus.value = 'error'
+      qrError.value = 'Sebagian foto gagal dimuat ke template.'
+      return
+    }
+    const sidikSekarang = buatSidikHasil()
+    if (
+      !sidikSama(sidikSekarang, sidikTerunggah) &&
+      !sidikSama(sidikSekarang, sidikSedangProses)
+    ) {
+      void unggahDanBuatQr(sidikSekarang)
+    }
+  }
+}
+
+const unggahDanBuatQr = async (sidikTarget) => {
+  const myGen = ++uploadGeneration
+  sidikSedangProses = sidikTarget
+  qrStatus.value = 'loading'
+  qrError.value = ''
+  qrDataUrl.value = ''
+  qrShareUrl.value = ''
+  qrCopied.value = false
+
+  try {
+    const hasil = await eksporStripPng()
+    if (myGen !== uploadGeneration) return
+    if (!hasil) {
+      sidikSedangProses = null
+      qrStatus.value = 'error'
+      qrError.value = 'Gagal mengekspor foto pada resolusi asli template.'
+      return
+    }
+
+    const formData = new FormData()
+    formData.append('file', hasil.blob, 'photobooth-strip.png')
+    if (UUID_V4_PATTERN.test(sidikTarget.templateId)) {
+      formData.append('idTemplates', sidikTarget.templateId)
+    }
+
+    const response = await uploadSharePhoto(formData)
+    if (myGen !== uploadGeneration) return
+
+    const urlHasil = buildPublicShareUrl(response.token)
+    const dataUrl = await QRCode.toDataURL(urlHasil, {
+      errorCorrectionLevel: 'M',
+      margin: 2,
+      width: 512,
+      color: {
+        dark: '#000000',
+        light: '#FFFFFF',
+      },
+    })
+    if (myGen !== uploadGeneration) return
+
+    qrDataUrl.value = dataUrl
+    qrShareUrl.value = urlHasil
+    qrStatus.value = 'ready'
+    sidikTerunggah = sidikTarget
+    sidikSedangProses = null
+  } catch (err) {
+    if (myGen !== uploadGeneration) return
+    sidikSedangProses = null
+    qrStatus.value = 'error'
+    qrError.value =
+      err?.message ||
+      'Gagal menyiapkan kode QR. Periksa koneksi lalu coba lagi.'
+  }
+}
+
+const cobaLagiQr = () => {
+  if (!sesiSelesai.value) return
+  void unggahDanBuatQr(buatSidikHasil())
+}
+
+const salinTautanQr = async () => {
+  if (!qrShareUrl.value) return
+  try {
+    await navigator.clipboard.writeText(qrShareUrl.value)
+    qrCopied.value = true
+    if (copyResetTimer) clearTimeout(copyResetTimer)
+    copyResetTimer = setTimeout(() => {
+      qrCopied.value = false
+      copyResetTimer = null
+    }, 2000)
+  } catch {
+    qrCopied.value = false
+  }
 }
 
 const gantiTemplate = (obj) => {
@@ -603,6 +889,17 @@ watch(
 watch(
   () => [props.daftarFoto, template.value],
   () => {
+    if (!sesiSelesai.value) {
+      resetQrState('idle')
+    } else {
+      const sidikSekarang = buatSidikHasil()
+      if (
+        !sidikSama(sidikSekarang, sidikTerunggah) &&
+        !sidikSama(sidikSekarang, sidikSedangProses)
+      ) {
+        resetQrState('loading')
+      }
+    }
     renderCanvas()
   },
   { deep: true },
@@ -627,6 +924,10 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  uploadGeneration++
+  if (copyResetTimer) {
+    clearTimeout(copyResetTimer)
+  }
   if (resizeTimer) {
     clearTimeout(resizeTimer)
   }
@@ -721,10 +1022,21 @@ onUnmounted(() => {
   .template-action-btn-row {
     display: flex !important;
     flex-direction: row !important;
+    flex-wrap: wrap !important;
     gap: 0.4rem !important;
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
+  }
+  .template-action-buttons {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 0.4rem !important;
+    flex: 1 1 180px !important;
+  }
+  .template-qr-box {
+    width: 100% !important;
+    padding: 0.4rem !important;
   }
   .template-btn-action {
     flex: 1 1 0% !important;
