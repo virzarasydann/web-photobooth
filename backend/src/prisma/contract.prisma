@@ -55,15 +55,20 @@ namespace public {
   }
 
   model Galleries {
-    id          Uuid                                        @id(map: "galleries_pkey") @default(sql`gen_random_uuid()`)
-    idUsers     Uuid?                                       @map("id_users")
-    idTemplates Uuid?                                       @map("id_templates")
-    path        String?
-    createdAt   DateTime(storage: timestamp, precision: 6)? @default(now()) @map("created_at")
-    updatedAt   DateTime(storage: timestamp, precision: 6)? @default(now()) @map("updated_at")
-    templates   Templates?                                  @relation(fields: [idTemplates], references: [id], map: "galleries_id_templates_fkey", index: false)
-    users       Users?                                      @relation(fields: [idUsers], references: [id], map: "galleries_id_users_fkey", index: false)
+    id             Uuid                                        @id(map: "galleries_pkey") @default(sql`gen_random_uuid()`)
+    idUsers        Uuid?                                       @map("id_users")
+    idTemplates    Uuid?                                       @map("id_templates")
+    path           String?
+    createdAt      DateTime(storage: timestamp, precision: 6)? @default(now()) @map("created_at")
+    updatedAt      DateTime(storage: timestamp, precision: 6)? @default(now()) @map("updated_at")
+    shareTokenHash String(storage: varchar, length: 64)?       @map("share_token_hash")
+    shareExpiresAt DateTime(storage: timestamp, precision: 6)? @map("share_expires_at")
+    width          Int?
+    height         Int?
+    templates      Templates?                                  @relation(fields: [idTemplates], references: [id], map: "galleries_id_templates_fkey", index: false)
+    users          Users?                                      @relation(fields: [idUsers], references: [id], map: "galleries_id_users_fkey", index: false)
 
+    @@index([shareTokenHash], map: "galleries_share_token_hash_idx", where: sql`(share_token_hash IS NOT NULL)`, unique: true)
     @@map("galleries")
   }
 
