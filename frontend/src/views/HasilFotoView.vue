@@ -24,7 +24,7 @@
         class="w-full max-w-md bg-white border border-[#DCE7E8] rounded-2xl p-8 flex flex-col items-center text-center gap-3"
       >
         <span
-          class="w-8 h-8 rounded-full border-2 border-[#DCE7E8] border-t-[#2F523E] animate-spin"
+          class="w-8 h-8 rounded-full border-2 border-[#DCE7E8] border-t-[#2F523E] animate-spin motion-reduce:animate-none"
         ></span>
         <p class="text-sm font-semibold text-[#1C2B22]">
           Memuat hasil foto...
@@ -117,6 +117,8 @@
             :key="imageKey"
             :src="fileUrl"
             :alt="altFoto"
+            :width="metadata.width || undefined"
+            :height="metadata.height || undefined"
             class="max-h-[72vh] w-auto max-w-full object-contain block"
             @error="gambarGagal = true"
             @load="gambarGagal = false"
@@ -124,6 +126,7 @@
         </div>
 
         <div
+          v-if="!gambarGagal"
           class="w-full bg-white border border-[#DCE7E8] rounded-2xl p-4 flex flex-col gap-3"
         >
           <a

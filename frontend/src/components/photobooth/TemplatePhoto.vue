@@ -154,7 +154,7 @@
               role="status"
             >
               <span
-                class="w-5 h-5 rounded-full border-2 border-[#DCE7E8] border-t-[#2F523E] animate-spin"
+                class="w-5 h-5 rounded-full border-2 border-[#DCE7E8] border-t-[#2F523E] animate-spin motion-reduce:animate-none"
               ></span>
               <span class="text-[11px] font-semibold">Menyiapkan QR...</span>
             </div>
@@ -186,19 +186,19 @@
               <p class="text-[11px] font-bold text-[#1C2B22] leading-tight">
                 Pindai untuk membuka foto
               </p>
-              <div class="flex flex-wrap sm:justify-center items-center gap-1">
+              <div class="flex flex-wrap sm:justify-center items-center gap-1.5">
                 <a
                   :href="qrShareUrl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold text-[#2F523E] bg-[#F4F8F8] border border-[#DCE7E8] hover:bg-[#2F523E] hover:text-white transition-colors no-underline"
+                  class="inline-flex items-center justify-center min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#2F523E] bg-[#F4F8F8] border border-[#DCE7E8] hover:bg-[#2F523E] hover:text-white transition-colors no-underline"
                 >
                   Buka
                 </a>
                 <button
                   type="button"
                   @click="salinTautanQr"
-                  class="inline-flex items-center px-2 py-0.5 rounded-lg text-[10px] font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-gray-50 transition-colors cursor-pointer"
+                  class="inline-flex items-center justify-center min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-gray-50 transition-colors cursor-pointer"
                 >
                   {{ qrCopied ? 'Tersalin' : 'Salin Tautan' }}
                 </button>
@@ -673,6 +673,7 @@ const renderCanvas = async () => {
     }
     const sidikSekarang = buatSidikHasil()
     if (
+      qrStatus.value !== 'error' &&
       !sidikSama(sidikSekarang, sidikTerunggah) &&
       !sidikSama(sidikSekarang, sidikSedangProses)
     ) {
@@ -743,16 +744,32 @@ const cobaLagiQr = () => {
 
 const salinTautanQr = async () => {
   if (!qrShareUrl.value) return
+  let berhasil
   try {
-    await navigator.clipboard.writeText(qrShareUrl.value)
-    qrCopied.value = true
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(qrShareUrl.value)
+      berhasil = true
+    } else {
+      const textarea = document.createElement('textarea')
+      textarea.value = qrShareUrl.value
+      textarea.setAttribute('readonly', '')
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.select()
+      berhasil = document.execCommand('copy')
+      document.body.removeChild(textarea)
+    }
+  } catch {
+    berhasil = false
+  }
+  qrCopied.value = berhasil
+  if (berhasil) {
     if (copyResetTimer) clearTimeout(copyResetTimer)
     copyResetTimer = setTimeout(() => {
       qrCopied.value = false
       copyResetTimer = null
     }, 2000)
-  } catch {
-    qrCopied.value = false
   }
 }
 
