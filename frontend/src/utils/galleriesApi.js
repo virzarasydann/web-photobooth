@@ -13,10 +13,21 @@ export function fetchSharedPhoto(token) {
   })
 }
 
-export function getSharedPhotoFileUrl(token, { download = false } = {}) {
+export function getSharedPhotoFileUrl(
+  token,
+  { download = false, variant = 'original' } = {},
+) {
   const base = API_BASE_URL.replace(/\/+$/, '')
   const encoded = encodeURIComponent(token)
-  return `${base}/galleries/share/${encoded}/file${download ? '?download=1' : ''}`
+  const params = new URLSearchParams()
+  if (variant === 'compressed') {
+    params.set('variant', 'compressed')
+  }
+  if (download) {
+    params.set('download', '1')
+  }
+  const query = params.toString()
+  return `${base}/galleries/share/${encoded}/file${query ? `?${query}` : ''}`
 }
 
 export function buildPublicShareUrl(token, options = {}) {

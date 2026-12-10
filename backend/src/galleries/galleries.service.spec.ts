@@ -8,12 +8,21 @@ import {
 import { createHash } from 'crypto';
 import * as fs from 'fs';
 import { join } from 'path';
+import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ROLE } from '../auth/constants/roles.constant.js';
 import type { AuthUser } from '../auth/strategies/jwt.strategy.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { ShareRateLimitGuard } from './galleries.controller.js';
-import { GalleriesService, type Gallery } from './galleries.service.js';
+import {
+  GalleriesController,
+  ShareRateLimitGuard,
+} from './galleries.controller.js';
+import {
+  GalleriesService,
+  MAX_COMPRESSED_BYTES,
+  getCompressedSiblingPath,
+  type Gallery,
+} from './galleries.service.js';
 
 function makeValidPngBuffer(width: number, height: number): Buffer {
   const buf = Buffer.alloc(67);
@@ -116,8 +125,11 @@ const tempFiles: string[] = [];
 afterEach(() => {
   while (tempFiles.length > 0) {
     const filePath = tempFiles.pop();
-    if (filePath && fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
+    if (!filePath) continue;
+    for (const candidate of [filePath, getCompressedSiblingPath(filePath)]) {
+      if (fs.existsSync(candidate)) {
+        fs.unlinkSync(candidate);
+      }
     }
   }
 });
@@ -218,6 +230,11 @@ describe('GalleriesService share endpoints', () => {
       height: 1920,
       expiresAt: created.expiresAt,
       templateName: 'Classic 4 Slot',
+      originalBytes: png.length,
+      compressedBytes: null,
+      compressedWidth: null,
+      compressedHeight: null,
+      hasCompressed: false,
     });
     expect('path' in meta).toBe(false);
     expect('shareTokenHash' in meta).toBe(false);
@@ -225,6 +242,9 @@ describe('GalleriesService share endpoints', () => {
     const fileInfo = await service.getSharedFile(created.token);
     expect(fileInfo.absolutePath).toBe(fullPath);
     expect(fileInfo.size).toBe(png.length);
+    expect(fileInfo.contentType).toBe('image/png');
+    expect(fileInfo.filename).toBe('photobooth-hasil.png');
+    expect(fileInfo.variant).toBe('original');
   });
 
   it('throws 404 for unknown or malformed tokens', async () => {
@@ -356,6 +376,126 @@ describe('GalleriesService share endpoints', () => {
     await expect(service.getSharedFile(token)).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  it('creates compressed JPEG sibling under 5 MB while keeping original PNG bit-for-bit intact', async () => {
+    const realPng = await sharp({
+      create: {
+        width: 900,
+        height: 1600,
+        channels: 4,
+        background: { r: 47, g: 82, b: 62, alpha: 0.9 },
+      },
+    })
+      .png()
+      .toBuffer();
+    const originalSha = createHash('sha256').update(realPng).digest('hex');
+
+    const filename = `test-real-share-${Date.now()}.png`;
+    const fullPath = createTempUploadFile(filename, realPng);
+    tempFiles.push(fullPath);
+
+    const { prisma } = createMockPrisma([], [
+      { id: validTemplateId, name: 'Strip Kompres' },
+    ]);
+    const service = new GalleriesService(prisma);
+
+    const created = await service.createShare({
+      relativePath: `uploads/galleries/${filename}`,
+      absolutePath: fullPath,
+      idTemplates: validTemplateId,
+      user: undefined,
+    });
+
+    expect(created.compressedBytes).not.toBeNull();
+    expect(created.compressedBytes!).toBeGreaterThan(0);
+    expect(created.compressedBytes!).toBeLessThanOrEqual(MAX_COMPRESSED_BYTES);
+
+    const afterOriginalSha = createHash('sha256')
+      .update(fs.readFileSync(fullPath))
+      .digest('hex');
+    expect(afterOriginalSha).toBe(originalSha);
+
+    const meta = await service.getSharedMetadata(created.token);
+    expect(meta.hasCompressed).toBe(true);
+    expect(meta.originalBytes).toBe(realPng.length);
+    expect(meta.compressedBytes).toBe(created.compressedBytes);
+    expect(meta.compressedWidth).toBe(900);
+    expect(meta.compressedHeight).toBe(1600);
+
+    const compressedFile = await service.getSharedFile(
+      created.token,
+      'compressed',
+    );
+    expect(compressedFile.variant).toBe('compressed');
+    expect(compressedFile.contentType).toBe('image/jpeg');
+    expect(compressedFile.filename).toBe('photobooth-hasil-kompres.jpg');
+    expect(compressedFile.size).toBe(created.compressedBytes);
+    const jpegBytes = fs.readFileSync(compressedFile.absolutePath);
+    expect(jpegBytes[0]).toBe(0xff);
+    expect(jpegBytes[1]).toBe(0xd8);
+    expect(jpegBytes[2]).toBe(0xff);
+
+    const originalFile = await service.getSharedFile(created.token, 'original');
+    expect(originalFile.variant).toBe('original');
+    expect(originalFile.contentType).toBe('image/png');
+    expect(originalFile.absolutePath).toBe(fullPath);
+  });
+
+  it('lazily generates compressed JPEG for pre-existing shared PNG without sibling file', async () => {
+    const realPng = await sharp({
+      create: {
+        width: 600,
+        height: 900,
+        channels: 3,
+        background: { r: 205, g: 105, b: 44 },
+      },
+    })
+      .png()
+      .toBuffer();
+
+    const token = 'c'.repeat(43);
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const filename = `test-legacy-${Date.now()}.png`;
+    const fullPath = createTempUploadFile(filename, realPng);
+    tempFiles.push(fullPath);
+
+    const legacyRow = {
+      id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+      idUsers: null,
+      idTemplates: null,
+      path: `uploads/galleries/${filename}`,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      shareTokenHash: tokenHash,
+      shareExpiresAt: new Date(Date.now() + 86400_000),
+      width: 600,
+      height: 900,
+    } as unknown as Gallery;
+
+    const { prisma } = createMockPrisma([legacyRow]);
+    const service = new GalleriesService(prisma);
+
+    const compressedPath = getCompressedSiblingPath(fullPath);
+    expect(fs.existsSync(compressedPath)).toBe(false);
+
+    const file = await service.getSharedFile(token, 'compressed');
+    expect(file.variant).toBe('compressed');
+    expect(file.contentType).toBe('image/jpeg');
+    expect(fs.existsSync(compressedPath)).toBe(true);
+  });
+
+  it('rejects invalid variant query value on controller file endpoint', async () => {
+    const { prisma } = createMockPrisma();
+    const service = new GalleriesService(prisma);
+    const controller = new GalleriesController(service);
+    const fakeRes = { setHeader: vi.fn() } as unknown as Parameters<
+      GalleriesController['getSharedFile']
+    >[3];
+
+    await expect(
+      controller.getSharedFile('a'.repeat(43), undefined, '../bad', fakeRes),
+    ).rejects.toThrow(BadRequestException);
   });
 });
 
