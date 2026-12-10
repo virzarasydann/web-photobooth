@@ -81,7 +81,35 @@
       class="template-action-footer flex flex-col gap-1.5 pt-2 border-t border-[#DCE7E8] shrink-0"
     >
       <div
-        v-if="daftarFoto.length > 0"
+        v-if="sesiSelesai && !sudahLanjutkan"
+        class="template-continue-row flex flex-col gap-1.5"
+      >
+        <button
+          type="button"
+          data-testid="btn-lanjutkan"
+          @click="lanjutkanKeHasil"
+          class="w-full min-h-[42px] py-2.5 px-4 rounded-xl text-xs sm:text-sm font-semibold text-white bg-[#2F523E] hover:bg-[#244030] transition-colors cursor-pointer shadow-xs flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F523E]"
+        >
+          <span>Lanjutkan</span>
+          <svg
+            class="w-4 h-4 shrink-0"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <path
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              d="M13.5 4.5 21 12m0 0-7.5 7.5M21 12H3"
+            />
+          </svg>
+        </button>
+      </div>
+
+      <div
+        v-else-if="sesiSelesai && sudahLanjutkan"
         class="template-action-btn-row flex flex-col sm:flex-row sm:items-center gap-2"
       >
         <div
@@ -90,7 +118,7 @@
           <button
             type="button"
             @click="unduhFoto"
-            class="template-btn-action flex-1 min-w-0 py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold text-white bg-[#CD692C] hover:bg-[#B85820] transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-98 whitespace-nowrap"
+            class="template-btn-action flex-1 min-w-0 py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold text-white bg-[#CD692C] hover:bg-[#B85820] transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-98 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#CD692C]"
           >
             <svg
               class="w-4 h-4 shrink-0"
@@ -106,16 +134,10 @@
                 d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"
               />
             </svg>
-            <span
-              class="btn-text-full"
-              :class="sesiSelesai ? 'sm:hidden' : ''"
-            >
+            <span class="btn-text-full sm:hidden">
               Unduh Strip Foto (.PNG)
             </span>
-            <span
-              class="btn-text-short"
-              :class="sesiSelesai ? 'hidden sm:inline' : 'hidden'"
-            >
+            <span class="btn-text-short hidden sm:inline">
               Unduh
             </span>
           </button>
@@ -123,7 +145,7 @@
           <button
             type="button"
             @click="cetakFoto"
-            class="template-btn-action shrink-0 py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-gray-50 transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-1.5 active:scale-98 whitespace-nowrap"
+            class="template-btn-action shrink-0 py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-gray-50 transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-1.5 active:scale-98 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F523E]"
           >
             <svg
               class="w-4 h-4 shrink-0"
@@ -144,7 +166,6 @@
         </div>
 
         <div
-          v-if="sesiSelesai"
           data-testid="qr-share-box"
           class="template-qr-box w-full sm:w-[156px] sm:shrink-0 rounded-xl border border-[#DCE7E8] bg-white p-2 flex flex-row sm:flex-col items-center gap-2.5 sm:gap-1.5 shadow-2xs"
         >
@@ -230,13 +251,13 @@
       </div>
 
       <p
-        v-if="sesiSelesai && qrStatus === 'ready'"
+        v-if="sesiSelesai && sudahLanjutkan && qrStatus === 'ready'"
         class="text-[10px] text-gray-600 text-center leading-snug"
       >
         Siapa pun dengan tautan ini dapat membuka foto selama 30 hari.
       </p>
       <p
-        v-if="sesiSelesai && qrStatus === 'ready' && qrIsLocalhost"
+        v-if="sesiSelesai && sudahLanjutkan && qrStatus === 'ready' && qrIsLocalhost"
         role="status"
         class="text-[10px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2 py-1 text-center leading-snug"
       >
@@ -246,11 +267,7 @@
       <p
         class="template-helper-text text-[10px] md:text-[11px] text-gray-500 text-center"
       >
-        {{
-          daftarFoto.length > 0
-            ? 'Format Strip Foto HD siap disimpan atau dicetak'
-            : 'Tekan Ambil Foto (atau Spasi) pada kamera untuk mengisi slot'
-        }}
+        {{ teksBantuanFooter }}
       </p>
     </div>
 
@@ -313,6 +330,7 @@ const containerRef = ref(null)
 const canvasWrapperRef = ref(null)
 const template = ref(props.templateAktif || null)
 
+const sudahLanjutkan = ref(false)
 const qrStatus = ref('idle')
 const qrDataUrl = ref('')
 const qrShareUrl = ref('')
@@ -340,6 +358,19 @@ const sesiSelesai = computed(() => {
   return true
 })
 
+const teksBantuanFooter = computed(() => {
+  if (props.daftarFoto.length === 0) {
+    return 'Tekan Ambil Foto (atau Spasi) pada kamera untuk mengisi slot'
+  }
+  if (!sesiSelesai.value) {
+    return `Terisi ${props.daftarFoto.length} dari ${jumlahSlotAktif.value} slot. Lengkapi semua slot untuk melanjutkan.`
+  }
+  if (!sudahLanjutkan.value) {
+    return 'Periksa hasil foto atau foto ulang slot sebelum klik Lanjutkan'
+  }
+  return 'Format Strip Foto HD siap disimpan, dicetak, atau dipindai'
+})
+
 const qrIsLocalhost = computed(() => isLocalhostShareUrl(qrShareUrl.value))
 
 let stage = null
@@ -352,6 +383,9 @@ let nativeTemplateHeight = 0
 let uploadGeneration = 0
 let sidikTerunggah = null
 let sidikSedangProses = null
+let sidikTerakhir = null
+let activeRenderPromise = null
+let renderTerakhirError = ''
 let copyResetTimer = null
 
 const buatSidikHasil = () => {
@@ -482,9 +516,8 @@ const renderCanvas = async () => {
     )
   } catch (e) {
     console.error('Gagal memuat background template:', e)
-    if (myRenderId === renderId && sesiSelesai.value) {
-      qrStatus.value = 'error'
-      qrError.value = 'Gagal memuat gambar template untuk membuat QR.'
+    if (myRenderId === renderId) {
+      renderTerakhirError = 'Gagal memuat gambar template untuk membuat QR.'
     }
     return
   }
@@ -665,20 +698,53 @@ const renderCanvas = async () => {
   layer.batchDraw()
 
   if (myRenderId !== renderId) return
-  if (sesiSelesai.value) {
-    if (adaFotoGagal) {
-      qrStatus.value = 'error'
-      qrError.value = 'Sebagian foto gagal dimuat ke template.'
-      return
+  renderTerakhirError = adaFotoGagal
+    ? 'Sebagian foto gagal dimuat ke template.'
+    : ''
+}
+
+const jalankanRenderCanvas = () => {
+  const promise = renderCanvas().finally(() => {
+    if (activeRenderPromise === promise) {
+      activeRenderPromise = null
     }
-    const sidikSekarang = buatSidikHasil()
-    if (
-      qrStatus.value !== 'error' &&
-      !sidikSama(sidikSekarang, sidikTerunggah) &&
-      !sidikSama(sidikSekarang, sidikSedangProses)
-    ) {
-      void unggahDanBuatQr(sidikSekarang)
-    }
+  })
+  activeRenderPromise = promise
+  return promise
+}
+
+const lanjutkanKeHasil = async () => {
+  if (!sesiSelesai.value) return
+  sudahLanjutkan.value = true
+
+  const sidikSekarang = buatSidikHasil()
+  if (
+    sidikSama(sidikSekarang, sidikTerunggah) ||
+    sidikSama(sidikSekarang, sidikSedangProses)
+  ) {
+    return
+  }
+
+  qrStatus.value = 'loading'
+  qrError.value = ''
+
+  while (activeRenderPromise) {
+    await activeRenderPromise
+  }
+  if (!sesiSelesai.value || !sudahLanjutkan.value) return
+
+  if (renderTerakhirError) {
+    qrStatus.value = 'error'
+    qrError.value = renderTerakhirError
+    return
+  }
+
+  const sidikTerbaru = buatSidikHasil()
+  if (
+    !sidikSama(sidikTerbaru, sidikTerunggah) &&
+    !sidikSama(sidikTerbaru, sidikSedangProses)
+  ) {
+    await unggahDanBuatQr(sidikTerbaru)
   }
 }
 
@@ -738,7 +804,7 @@ const unggahDanBuatQr = async (sidikTarget) => {
 }
 
 const cobaLagiQr = () => {
-  if (!sesiSelesai.value) return
+  if (!sesiSelesai.value || !sudahLanjutkan.value) return
   void unggahDanBuatQr(buatSidikHasil())
 }
 
@@ -907,17 +973,18 @@ watch(
   () => [props.daftarFoto, template.value],
   () => {
     if (!sesiSelesai.value) {
+      sudahLanjutkan.value = false
+      sidikTerakhir = null
       resetQrState('idle')
     } else {
       const sidikSekarang = buatSidikHasil()
-      if (
-        !sidikSama(sidikSekarang, sidikTerunggah) &&
-        !sidikSama(sidikSekarang, sidikSedangProses)
-      ) {
-        resetQrState('loading')
+      if (!sidikSama(sidikSekarang, sidikTerakhir)) {
+        sudahLanjutkan.value = false
+        sidikTerakhir = sidikSekarang
+        resetQrState('idle')
       }
     }
-    renderCanvas()
+    jalankanRenderCanvas()
   },
   { deep: true },
 )
@@ -925,7 +992,7 @@ watch(
 let resizeTimer = null
 
 onMounted(() => {
-  renderCanvas()
+  jalankanRenderCanvas()
 
   const targetEl =
     canvasWrapperRef.value || containerRef.value
@@ -933,7 +1000,7 @@ onMounted(() => {
     resizeObserver = new ResizeObserver(() => {
       clearTimeout(resizeTimer)
       resizeTimer = setTimeout(() => {
-        renderCanvas()
+        jalankanRenderCanvas()
       }, 50)
     })
     resizeObserver.observe(targetEl)
