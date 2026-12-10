@@ -197,6 +197,8 @@ let layer = null
 let resizeObserver = null
 let renderId = 0 // penanda render terbaru
 let skalaSekarang = 1 // skala tampilan, dipakai saat unduh/cetak
+let nativeTemplateWidth = 0
+let nativeTemplateHeight = 0
 
 const loadImage = (src) => {
   return new Promise((resolve, reject) => {
@@ -297,8 +299,10 @@ const renderCanvas = async () => {
   // Kalau sudah ada render yang lebih baru, hentikan yang ini
   if (myRenderId !== renderId) return
 
-  const nativeWidth = bgImgObj.width || 320
-  const nativeHeight = bgImgObj.height || 960
+  const nativeWidth = bgImgObj.naturalWidth || bgImgObj.width || 320
+  const nativeHeight = bgImgObj.naturalHeight || bgImgObj.height || 960
+  nativeTemplateWidth = nativeWidth
+  nativeTemplateHeight = nativeHeight
 
   const wrapper =
     canvasWrapperRef.value ||
@@ -471,46 +475,122 @@ const gantiTemplate = (obj) => {
   emit('pilihTemplate', obj)
 }
 
-const unduhFoto = () => {
-  if (!stage) return
-  const pr = Math.min(4, Math.max(0.5, skalaSekarang > 0 ? 1 / skalaSekarang : 1))
-  const dataURL = stage.toDataURL({
-    pixelRatio: pr,
+const bacaDimensiPngBlob = async (blob) => {
+  if (!blob || blob.size < 24) return null
+  const buf = await blob.slice(0, 24).arrayBuffer()
+  const view = new DataView(buf)
+  const pngSig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+  for (let i = 0; i < pngSig.length; i++) {
+    if (view.getUint8(i) !== pngSig[i]) return null
+  }
+  if (view.getUint32(8, false) !== 13) return null
+  const chunkType = String.fromCharCode(
+    view.getUint8(12),
+    view.getUint8(13),
+    view.getUint8(14),
+    view.getUint8(15),
+  )
+  if (chunkType !== 'IHDR') return null
+  return {
+    width: view.getUint32(16, false),
+    height: view.getUint32(20, false),
+  }
+}
+
+const eksporStripPng = async () => {
+  if (
+    !stage ||
+    skalaSekarang <= 0 ||
+    nativeTemplateWidth <= 0 ||
+    nativeTemplateHeight <= 0
+  ) {
+    return null
+  }
+
+  // Konva SceneCanvas floors width * pixelRatio, so exporting at 1 / skalaSekarang can drift by 1px.
+  // Resetting stage scale to 1 synchronously during toCanvas renders exact native pixels without DOM reflow.
+  const prevScale = { x: stage.scaleX(), y: stage.scaleY() }
+  let exportCanvas
+  try {
+    stage.scale({ x: 1, y: 1 })
+    exportCanvas = stage.toCanvas({
+      x: 0,
+      y: 0,
+      width: nativeTemplateWidth,
+      height: nativeTemplateHeight,
+      pixelRatio: 1,
+    })
+  } finally {
+    stage.scale(prevScale)
+  }
+
+  const blob = await new Promise((resolve) => {
+    exportCanvas.toBlob((result) => resolve(result), 'image/png')
   })
+  exportCanvas.width = 0
+  exportCanvas.height = 0
+
+  if (!blob) return null
+  const dimensi = await bacaDimensiPngBlob(blob)
+  if (
+    !dimensi ||
+    dimensi.width !== nativeTemplateWidth ||
+    dimensi.height !== nativeTemplateHeight
+  ) {
+    return null
+  }
+
+  return {
+    blob,
+    width: dimensi.width,
+    height: dimensi.height,
+  }
+}
+
+const unduhFoto = async () => {
+  const hasil = await eksporStripPng()
+  if (!hasil) return
+  const blobUrl = URL.createObjectURL(hasil.blob)
   const link = document.createElement('a')
   link.download = `photobooth-strip-${Date.now()}.png`
-  link.href = dataURL
+  link.href = blobUrl
   document.body.appendChild(link)
   link.click()
   document.body.removeChild(link)
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
 }
 
-const cetakFoto = () => {
+const cetakFoto = async () => {
   if (!stage) return
-  const pr = Math.min(4, Math.max(0.5, skalaSekarang > 0 ? 1 / skalaSekarang : 1))
-  const dataURL = stage.toDataURL({
-    pixelRatio: pr,
-  })
   const win = window.open('', '_blank')
-  if (win) {
-    win.document.write(`
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <title>Cetak Strip Foto</title>
-          <style>
-            @page { margin: 0; size: auto; }
-            body { margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #fff; }
-            img { max-height: 96vh; width: auto; object-fit: contain; }
-          </style>
-        </head>
-        <body>
-          <img src="${dataURL}" onload="window.print(); window.close();" />
-        </body>
-      </html>
-    `)
-    win.document.close()
+  if (!win) return
+  const hasil = await eksporStripPng()
+  if (!hasil) {
+    win.close()
+    return
   }
+  const blobUrl = URL.createObjectURL(hasil.blob)
+  const revoke = () => URL.revokeObjectURL(blobUrl)
+  win.document.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>Cetak Strip Foto</title>
+        <style>
+          @page { margin: 0; size: auto; }
+          body { margin: 0; display: flex; justify-content: center; align-items: center; min-height: 100vh; background: #fff; }
+          img { max-height: 96vh; width: auto; object-fit: contain; }
+        </style>
+      </head>
+      <body>
+        <img src="${blobUrl}" onload="window.print(); window.close();" />
+      </body>
+    </html>
+  `)
+  win.document.close()
+  win.addEventListener('afterprint', revoke, { once: true })
+  win.addEventListener('beforeunload', revoke, { once: true })
+  setTimeout(revoke, 60_000)
 }
 
 watch(
