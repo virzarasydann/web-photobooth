@@ -55,6 +55,11 @@ const router = createRouter({
       name: 'photobooth-guest',
       component: PhotoboothGuest,
     },
+    {
+      path: '/hasil/:token',
+      name: 'hasil-foto',
+      component: () => import('../views/HasilFotoView.vue'),
+    },
 
     {
       path: '/',

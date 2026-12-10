@@ -13,3 +13,9 @@ export class CreateGalleryDto {
   @IsUUID(4, { message: 'idTemplates harus berupa UUID v4 yang valid' })
   idTemplates?: string;
 }
+
+export class ShareGalleryDto {
+  @IsOptional()
+  @IsUUID(4, { message: 'idTemplates harus berupa UUID v4 yang valid' })
+  idTemplates?: string;
+}
