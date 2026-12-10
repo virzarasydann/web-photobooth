@@ -46,7 +46,7 @@ function handleSessionExpired() {
 // auth: false untuk endpoint publik (login, register).
 export async function apiRequest(
   path,
-  { method = 'GET', body, auth = true } = {},
+  { method = 'GET', body, auth = true, headers } = {},
 ) {
   const isFormData =
     typeof FormData !== 'undefined' &&
@@ -54,9 +54,10 @@ export async function apiRequest(
   const token = auth ? getToken() : null
   const options = {
     method,
-    headers: isFormData
-      ? {}
-      : { 'Content-Type': 'application/json' },
+    headers: {
+      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+      ...headers,
+    },
   }
   if (token) {
     options.headers.Authorization = `Bearer ${token}`

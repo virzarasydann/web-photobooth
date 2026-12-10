@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   GoneException,
   HttpException,
   HttpStatus,
@@ -15,11 +16,13 @@ import type { AuthUser } from '../auth/strategies/jwt.strategy.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   GalleriesController,
+  ShareOriginalUploadGuard,
   ShareRateLimitGuard,
 } from './galleries.controller.js';
 import {
   GalleriesService,
   MAX_COMPRESSED_BYTES,
+  getCanonicalOriginalPath,
   getCompressedSiblingPath,
   type Gallery,
 } from './galleries.service.js';
@@ -126,7 +129,11 @@ afterEach(() => {
   while (tempFiles.length > 0) {
     const filePath = tempFiles.pop();
     if (!filePath) continue;
-    for (const candidate of [filePath, getCompressedSiblingPath(filePath)]) {
+    for (const candidate of [
+      filePath,
+      getCanonicalOriginalPath(filePath),
+      getCompressedSiblingPath(filePath),
+    ]) {
       if (fs.existsSync(candidate)) {
         fs.unlinkSync(candidate);
       }
@@ -235,6 +242,8 @@ describe('GalleriesService share endpoints', () => {
       compressedWidth: null,
       compressedHeight: null,
       hasCompressed: false,
+      hasOriginal: true,
+      originalPending: false,
     });
     expect('path' in meta).toBe(false);
     expect('shareTokenHash' in meta).toBe(false);
@@ -407,21 +416,24 @@ describe('GalleriesService share endpoints', () => {
       user: undefined,
     });
 
-    expect(created.compressedBytes).not.toBeNull();
-    expect(created.compressedBytes!).toBeGreaterThan(0);
-    expect(created.compressedBytes!).toBeLessThanOrEqual(MAX_COMPRESSED_BYTES);
+    expect(created.originalReady).toBe(true);
+    expect(created.uploadSecret).toBeNull();
+
+    const meta = await service.getSharedMetadata(created.token);
+    expect(meta.hasCompressed).toBe(true);
+    expect(meta.hasOriginal).toBe(true);
+    expect(meta.originalPending).toBe(false);
+    expect(meta.originalBytes).toBe(realPng.length);
+    expect(meta.compressedBytes).not.toBeNull();
+    expect(meta.compressedBytes!).toBeGreaterThan(0);
+    expect(meta.compressedBytes!).toBeLessThanOrEqual(MAX_COMPRESSED_BYTES);
+    expect(meta.compressedWidth).toBe(900);
+    expect(meta.compressedHeight).toBe(1600);
 
     const afterOriginalSha = createHash('sha256')
       .update(fs.readFileSync(fullPath))
       .digest('hex');
     expect(afterOriginalSha).toBe(originalSha);
-
-    const meta = await service.getSharedMetadata(created.token);
-    expect(meta.hasCompressed).toBe(true);
-    expect(meta.originalBytes).toBe(realPng.length);
-    expect(meta.compressedBytes).toBe(created.compressedBytes);
-    expect(meta.compressedWidth).toBe(900);
-    expect(meta.compressedHeight).toBe(1600);
 
     const compressedFile = await service.getSharedFile(
       created.token,
@@ -430,7 +442,7 @@ describe('GalleriesService share endpoints', () => {
     expect(compressedFile.variant).toBe('compressed');
     expect(compressedFile.contentType).toBe('image/jpeg');
     expect(compressedFile.filename).toBe('photobooth-hasil-kompres.jpg');
-    expect(compressedFile.size).toBe(created.compressedBytes);
+    expect(compressedFile.size).toBe(meta.compressedBytes);
     const jpegBytes = fs.readFileSync(compressedFile.absolutePath);
     expect(jpegBytes[0]).toBe(0xff);
     expect(jpegBytes[1]).toBe(0xd8);
@@ -440,6 +452,106 @@ describe('GalleriesService share endpoints', () => {
     expect(originalFile.variant).toBe('original');
     expect(originalFile.contentType).toBe('image/png');
     expect(originalFile.absolutePath).toBe(fullPath);
+  });
+
+  it('supports fast 2-stage JPEG-first share followed by one-time secret PNG original attachment', async () => {
+    const baseImg = sharp({
+      create: {
+        width: 800,
+        height: 1200,
+        channels: 3,
+        background: { r: 47, g: 82, b: 62 },
+      },
+    });
+    const jpegBuf = await baseImg.clone().jpeg({ quality: 86 }).toBuffer();
+    const pngBuf = await baseImg.clone().png().toBuffer();
+    const expectedPngSha = createHash('sha256').update(pngBuf).digest('hex');
+
+    const stem = `test-twostage-${Date.now()}`;
+    const jpegName = `${stem}.compressed.jpg`;
+    const jpegPath = createTempUploadFile(jpegName, jpegBuf);
+    const tmpPngPath = createTempUploadFile(`${stem}-tmp.png`, pngBuf);
+    tempFiles.push(jpegPath, tmpPngPath);
+
+    const { prisma } = createMockPrisma([], [
+      { id: validTemplateId, name: 'Strip Cepat' },
+    ]);
+    const service = new GalleriesService(prisma);
+
+    const stageA = await service.createShare({
+      relativePath: `uploads/galleries/${jpegName}`,
+      absolutePath: jpegPath,
+      mimeType: 'image/jpeg',
+      idTemplates: validTemplateId,
+      user: undefined,
+    });
+
+    expect(stageA.originalReady).toBe(false);
+    expect(stageA.compressedBytes).toBe(jpegBuf.length);
+    expect(stageA.uploadSecret).toBeTruthy();
+
+    const metaBefore = await service.getSharedMetadata(stageA.token);
+    expect(metaBefore.hasCompressed).toBe(true);
+    expect(metaBefore.hasOriginal).toBe(false);
+    expect(metaBefore.originalPending).toBe(true);
+    expect(metaBefore.compressedBytes).toBe(jpegBuf.length);
+    expect(metaBefore.originalBytes).toBeNull();
+
+    const compressedBefore = await service.getSharedFile(
+      stageA.token,
+      'compressed',
+    );
+    expect(compressedBefore.contentType).toBe('image/jpeg');
+    expect(compressedBefore.size).toBe(jpegBuf.length);
+    await expect(
+      service.getSharedFile(stageA.token, 'original'),
+    ).rejects.toThrow(NotFoundException);
+
+    const guard = new ShareOriginalUploadGuard(service);
+    const makeOrigCtx = (secret?: string) =>
+      ({
+        switchToHttp: () => ({
+          getRequest: () => ({
+            params: { token: stageA.token },
+            headers: secret ? { 'x-share-upload-secret': secret } : {},
+          }),
+        }),
+      }) as unknown as Parameters<ShareOriginalUploadGuard['canActivate']>[0];
+
+    expect(() => guard.canActivate(makeOrigCtx('wrong-secret'.repeat(4)))).toThrow(
+      ForbiddenException,
+    );
+    expect(guard.canActivate(makeOrigCtx(stageA.uploadSecret!))).toBe(true);
+
+    const attached = await service.attachOriginalPng({
+      token: stageA.token,
+      secret: stageA.uploadSecret!,
+      absolutePath: tmpPngPath,
+    });
+    expect(attached).toEqual({
+      width: 800,
+      height: 1200,
+      originalBytes: pngBuf.length,
+    });
+
+    // Secret is one-time only: replaying it must be rejected.
+    expect(
+      service.verifyPendingOriginalSecret(stageA.token, stageA.uploadSecret!),
+    ).toBe(false);
+
+    const metaAfter = await service.getSharedMetadata(stageA.token);
+    expect(metaAfter.hasCompressed).toBe(true);
+    expect(metaAfter.hasOriginal).toBe(true);
+    expect(metaAfter.originalPending).toBe(false);
+    expect(metaAfter.originalBytes).toBe(pngBuf.length);
+
+    const origFile = await service.getSharedFile(stageA.token, 'original');
+    expect(origFile.contentType).toBe('image/png');
+    expect(
+      createHash('sha256')
+        .update(fs.readFileSync(origFile.absolutePath))
+        .digest('hex'),
+    ).toBe(expectedPngSha);
   });
 
   it('lazily generates compressed JPEG for pre-existing shared PNG without sibling file', async () => {

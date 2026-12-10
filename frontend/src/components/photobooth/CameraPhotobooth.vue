@@ -68,6 +68,7 @@
             :soundEnabled="audioStore.soundEnabled"
             :retakeIndex="retakeIndex"
             :retakePhotoUrl="retakeIndex !== null ? daftarFoto[retakeIndex] : null"
+            :activeTemplateSlot="activeTemplateSlot"
             @capture="tanganiFoto"
             @retakeLast="ulangFoto"
             @reset="resetFoto"
@@ -90,6 +91,7 @@
             @muatUlangTemplate="muatTemplate"
             @reset="resetFoto"
             @pilihSlot="pilihSlot"
+            @slotsResolved="tanganiSlotTerdeteksi"
           />
         </div>
       </div>
@@ -169,7 +171,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { computed, ref, onMounted, onUnmounted } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
 import BrandLogo from '@/components/common/Layout/Landing-Page-Public/BrandLogo.vue'
 import { fetchTemplates } from '@/utils/templatesApi.js'
@@ -193,9 +195,53 @@ const errorTemplate = ref('')
 const isFullscreen = ref(false)
 const modalKeluar = ref(false)
 const templateAktif = ref(null)
+const resolvedSlotsMap = ref({ templateId: null, slots: [] })
 const retakeIndex = ref(null)
 const kameraError = ref(null)
 const kameraSiap = ref(false)
+
+const activeTemplateSlot = computed(() => {
+  const tmpl = templateAktif.value
+  if (!tmpl) return null
+  const slots =
+    Array.isArray(tmpl.slotsConfig) && tmpl.slotsConfig.length > 0
+      ? tmpl.slotsConfig
+      : resolvedSlotsMap.value.templateId === tmpl.id
+        ? resolvedSlotsMap.value.slots
+        : []
+  if (!slots.length) return null
+
+  const totalSlot = slots.length
+  const targetIdx =
+    retakeIndex.value !== null
+      ? Math.min(Math.max(0, retakeIndex.value), totalSlot - 1)
+      : Math.min(daftarFoto.value.length, totalSlot - 1)
+  const slot = slots[targetIdx] || slots[0]
+  const rawW = Number(slot?.width)
+  const rawH = Number(slot?.height)
+  if (!Number.isFinite(rawW) || !Number.isFinite(rawH) || rawW <= 0 || rawH <= 0) {
+    return null
+  }
+
+  // Match TemplatePhoto overlay bleed so viewfinder aspect equals the final Konva crop aspect.
+  const bleed = tmpl.isOverlay === true ? Math.max(2, Math.round(rawW * 0.01)) : 0
+  const photoW = rawW + bleed * 2
+  const photoH = rawH + bleed * 2
+  return {
+    slotIndex: slot.slotIndex || targetIdx + 1,
+    shape: slot.shape === 'circle' ? 'circle' : 'rect',
+    width: photoW,
+    height: photoH,
+    aspect: photoW / photoH,
+  }
+})
+
+const tanganiSlotTerdeteksi = ({ templateId, slots }) => {
+  resolvedSlotsMap.value = {
+    templateId: templateId ?? null,
+    slots: Array.isArray(slots) ? slots : [],
+  }
+}
 
 const muatTemplate = async () => {
   sedangMemuatTemplate.value = true

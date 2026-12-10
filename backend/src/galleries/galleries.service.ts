@@ -1,12 +1,13 @@
 import {
   BadRequestException,
+  ConflictException,
   ForbiddenException,
   GoneException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { createHash, randomBytes, randomUUID } from 'crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'crypto';
 import sharp from 'sharp';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { Scalars } from '@prisma/orm-postgres/family-contract/types';
@@ -22,6 +23,7 @@ export type Gallery = Scalars<Models.public_Galleries>;
 export interface ShareUploadInput {
   relativePath: string;
   absolutePath: string;
+  mimeType?: string;
   idTemplates?: string;
   user?: AuthUser;
 }
@@ -35,6 +37,20 @@ export interface ShareUploadResult {
   height: number;
   bytes: number;
   compressedBytes: number | null;
+  originalReady: boolean;
+  uploadSecret: string | null;
+}
+
+export interface AttachOriginalInput {
+  token: string;
+  secret: string | undefined;
+  absolutePath: string;
+}
+
+export interface AttachOriginalResult {
+  width: number;
+  height: number;
+  originalBytes: number;
 }
 
 export interface SharedPhotoMetadata {
@@ -47,6 +63,8 @@ export interface SharedPhotoMetadata {
   compressedWidth: number | null;
   compressedHeight: number | null;
   hasCompressed: boolean;
+  hasOriginal: boolean;
+  originalPending: boolean;
 }
 
 export interface SharedPhotoFile {
@@ -64,17 +82,27 @@ interface CompressedVariantInfo {
   height: number | null;
 }
 
+interface PendingOriginalUpload {
+  secretHash: string;
+  expiresAt: number;
+}
+
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
 ]);
+const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff]);
 const MIN_PNG_BYTES = 33;
+const MIN_JPEG_BYTES = 16;
 const MAX_PNG_DIMENSION = 32768;
 const SHARE_TOKEN_BYTES = 32;
 const SHARE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const PENDING_ORIGINAL_TTL_MS = 10 * 60 * 1000;
+const PENDING_ORIGINAL_MAX_ENTRIES = 5_000;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{16,128}$/;
 
 // Keep preview and compressed downloads well under the 5-10 MB mobile ceiling.
 export const MAX_COMPRESSED_BYTES = 5 * 1024 * 1024;
+export const MAX_COMPRESSED_UPLOAD_BYTES = 10 * 1024 * 1024;
 const COMPRESSION_PRESETS: ReadonlyArray<{
   maxEdge: number | null;
   quality: number;
@@ -88,10 +116,20 @@ const COMPRESSION_PRESETS: ReadonlyArray<{
 ];
 
 export function getCompressedSiblingPath(originalPath: string): string {
+  if (/\.compressed\.jpg$/i.test(originalPath)) {
+    return originalPath;
+  }
   if (/\.png$/i.test(originalPath)) {
     return originalPath.replace(/\.png$/i, '.compressed.jpg');
   }
   return `${originalPath}.compressed.jpg`;
+}
+
+export function getCanonicalOriginalPath(uploadedPath: string): string {
+  if (/\.compressed\.jpg$/i.test(uploadedPath)) {
+    return uploadedPath.replace(/\.compressed\.jpg$/i, '.png');
+  }
+  return uploadedPath;
 }
 
 export function hashShareToken(token: string): string {
@@ -124,6 +162,10 @@ export class GalleriesService {
     string,
     Promise<CompressedVariantInfo | null>
   >();
+  private readonly pendingOriginalUploads = new Map<
+    string,
+    PendingOriginalUpload
+  >();
 
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
@@ -140,7 +182,13 @@ export class GalleriesService {
   }
 
   async createShare(input: ShareUploadInput): Promise<ShareUploadResult> {
-    const { width, height, bytes } = this.inspectPngFile(input.absolutePath);
+    const isCompressedFirst =
+      input.mimeType?.toLowerCase() === 'image/jpeg' ||
+      /\.compressed\.jpg$/i.test(input.absolutePath);
+
+    const { width, height, bytes } = isCompressedFirst
+      ? await this.inspectJpegFile(input.absolutePath)
+      : this.inspectPngFile(input.absolutePath);
 
     if (input.idTemplates) {
       const template = await this.prisma.db.orm.public.Templates.whereUnique({
@@ -151,15 +199,16 @@ export class GalleriesService {
       }
     }
 
-    const compressed = await this.ensureCompressedVariant(input.absolutePath);
-
     // Store only the SHA-256 digest so a leaked database cannot mint valid share URLs.
     const token = randomBytes(SHARE_TOKEN_BYTES).toString('base64url');
     const shareTokenHash = hashShareToken(token);
     const shareExpiresAt = new Date(Date.now() + SHARE_TTL_MS);
+    const canonicalRelativePath = isCompressedFirst
+      ? getCanonicalOriginalPath(input.relativePath)
+      : input.relativePath;
 
     await this.prisma.db.orm.public.Galleries.create({
-      path: input.relativePath,
+      path: canonicalRelativePath,
       idTemplates: input.idTemplates ?? null,
       idUsers: input.user?.id ?? null,
       shareTokenHash,
@@ -168,13 +217,93 @@ export class GalleriesService {
       height,
     });
 
+    if (isCompressedFirst) {
+      const uploadSecret = randomBytes(SHARE_TOKEN_BYTES).toString('base64url');
+      this.registerPendingOriginalUpload(shareTokenHash, uploadSecret);
+      return {
+        token,
+        expiresAt: shareExpiresAt.toISOString(),
+        width,
+        height,
+        bytes,
+        compressedBytes: bytes,
+        originalReady: false,
+        uploadSecret,
+      };
+    }
+
+    // Generate compressed preview in the background so direct PNG uploads return the QR token immediately.
+    void this.ensureCompressedVariant(input.absolutePath);
+
     return {
       token,
       expiresAt: shareExpiresAt.toISOString(),
       width,
       height,
       bytes,
-      compressedBytes: compressed?.size ?? null,
+      compressedBytes: null,
+      originalReady: true,
+      uploadSecret: null,
+    };
+  }
+
+  verifyPendingOriginalSecret(
+    token: string,
+    secret: string | undefined,
+  ): boolean {
+    if (!TOKEN_PATTERN.test(token) || typeof secret !== 'string') {
+      return false;
+    }
+    if (secret.length < 32 || secret.length > 128) {
+      return false;
+    }
+    const tokenHash = hashShareToken(token);
+    const pending = this.pendingOriginalUploads.get(tokenHash);
+    if (!pending) return false;
+    if (pending.expiresAt <= Date.now()) {
+      this.pendingOriginalUploads.delete(tokenHash);
+      return false;
+    }
+    const expected = Buffer.from(pending.secretHash, 'hex');
+    const actual = Buffer.from(hashShareToken(secret), 'hex');
+    return (
+      expected.length === actual.length && timingSafeEqual(expected, actual)
+    );
+  }
+
+  async attachOriginalPng(
+    input: AttachOriginalInput,
+  ): Promise<AttachOriginalResult> {
+    if (!this.verifyPendingOriginalSecret(input.token, input.secret)) {
+      throw new ForbiddenException(
+        'Kunci unggah foto asli tidak valid atau sudah kedaluwarsa',
+      );
+    }
+
+    const gallery = await this.findActiveSharedGallery(input.token);
+    if (!gallery.path) {
+      throw new NotFoundException('File foto tidak ditemukan');
+    }
+
+    const targetPath = this.resolveConfinedGalleryPath(gallery.path);
+    if (!targetPath) {
+      throw new NotFoundException('File foto tidak ditemukan');
+    }
+
+    if (fs.existsSync(targetPath)) {
+      this.pendingOriginalUploads.delete(hashShareToken(input.token));
+      throw new ConflictException('Foto asli sudah tersedia');
+    }
+
+    const { width, height, bytes } = this.inspectPngFile(input.absolutePath);
+
+    fs.renameSync(input.absolutePath, targetPath);
+    this.pendingOriginalUploads.delete(hashShareToken(input.token));
+
+    return {
+      width,
+      height,
+      originalBytes: bytes,
     };
   }
 
@@ -199,12 +328,26 @@ export class GalleriesService {
         const stat = fs.statSync(originalPath);
         if (stat.isFile()) {
           originalBytes = stat.size;
-          compressed = await this.ensureCompressedVariant(originalPath);
         }
       } catch {
         originalBytes = null;
       }
+
+      const compressedPath = this.resolveConfinedGalleryPath(
+        getCompressedSiblingPath(originalPath),
+      );
+      if (compressedPath) {
+        compressed = await this.readExistingCompressedInfo(compressedPath);
+      }
+      if (!compressed && originalBytes !== null) {
+        compressed = await this.ensureCompressedVariant(originalPath);
+      }
     }
+
+    const hasOriginal = originalBytes !== null;
+    const tokenHash = gallery.shareTokenHash ?? hashShareToken(token);
+    const originalPending =
+      !hasOriginal && this.hasPendingOriginalUpload(tokenHash);
 
     return {
       width: gallery.width ?? null,
@@ -216,6 +359,8 @@ export class GalleriesService {
       compressedWidth: compressed?.width ?? null,
       compressedHeight: compressed?.height ?? null,
       hasCompressed: compressed !== null,
+      hasOriginal,
+      originalPending,
     };
   }
 
@@ -233,27 +378,50 @@ export class GalleriesService {
       throw new NotFoundException('File foto tidak ditemukan');
     }
 
+    if (variant === 'compressed') {
+      const compressedPath = this.resolveConfinedGalleryPath(
+        getCompressedSiblingPath(absolutePath),
+      );
+      if (compressedPath) {
+        const existingCompressed =
+          await this.readExistingCompressedInfo(compressedPath);
+        if (existingCompressed) {
+          return {
+            absolutePath: existingCompressed.absolutePath,
+            size: existingCompressed.size,
+            contentType: 'image/jpeg',
+            filename: 'photobooth-hasil-kompres.jpg',
+            variant: 'compressed',
+          };
+        }
+      }
+
+      if (fs.existsSync(absolutePath)) {
+        const generated = await this.ensureCompressedVariant(absolutePath);
+        if (generated) {
+          return {
+            absolutePath: generated.absolutePath,
+            size: generated.size,
+            contentType: 'image/jpeg',
+            filename: 'photobooth-hasil-kompres.jpg',
+            variant: 'compressed',
+          };
+        }
+      }
+    }
+
     let stat: fs.Stats;
     try {
       stat = fs.statSync(absolutePath);
     } catch {
-      throw new NotFoundException('File foto tidak ditemukan');
+      throw new NotFoundException(
+        variant === 'original'
+          ? 'File foto asli belum tersedia'
+          : 'File foto tidak ditemukan',
+      );
     }
     if (!stat.isFile()) {
       throw new NotFoundException('File foto tidak ditemukan');
-    }
-
-    if (variant === 'compressed') {
-      const compressed = await this.ensureCompressedVariant(absolutePath);
-      if (compressed) {
-        return {
-          absolutePath: compressed.absolutePath,
-          size: compressed.size,
-          contentType: 'image/jpeg',
-          filename: 'photobooth-hasil-kompres.jpg',
-          variant: 'compressed',
-        };
-      }
     }
 
     return {
@@ -263,6 +431,34 @@ export class GalleriesService {
       filename: 'photobooth-hasil.png',
       variant: 'original',
     };
+  }
+
+  private registerPendingOriginalUpload(
+    shareTokenHash: string,
+    secret: string,
+  ): void {
+    const now = Date.now();
+    if (this.pendingOriginalUploads.size >= PENDING_ORIGINAL_MAX_ENTRIES) {
+      for (const [key, entry] of this.pendingOriginalUploads) {
+        if (entry.expiresAt <= now) {
+          this.pendingOriginalUploads.delete(key);
+        }
+      }
+    }
+    this.pendingOriginalUploads.set(shareTokenHash, {
+      secretHash: hashShareToken(secret),
+      expiresAt: now + PENDING_ORIGINAL_TTL_MS,
+    });
+  }
+
+  private hasPendingOriginalUpload(shareTokenHash: string): boolean {
+    const pending = this.pendingOriginalUploads.get(shareTokenHash);
+    if (!pending) return false;
+    if (pending.expiresAt <= Date.now()) {
+      this.pendingOriginalUploads.delete(shareTokenHash);
+      return false;
+    }
+    return true;
   }
 
   private resolveConfinedGalleryPath(filePath: string): string | null {
@@ -383,6 +579,10 @@ export class GalleriesService {
     const tmpPath = `${compressedPath}.${randomUUID().slice(0, 8)}.tmp`;
     try {
       fs.writeFileSync(tmpPath, bestBuffer);
+      if (!fs.existsSync(originalAbsolutePath)) {
+        fs.unlinkSync(tmpPath);
+        return null;
+      }
       fs.renameSync(tmpPath, compressedPath);
       return {
         absolutePath: compressedPath,
@@ -399,6 +599,63 @@ export class GalleriesService {
         // Best-effort temp cleanup.
       }
       return null;
+    }
+  }
+
+  private async inspectJpegFile(filePath: string): Promise<{
+    width: number;
+    height: number;
+    bytes: number;
+  }> {
+    let stat: fs.Stats;
+    try {
+      stat = fs.statSync(filePath);
+    } catch {
+      throw new BadRequestException('File harus berupa gambar JPEG yang valid');
+    }
+
+    if (
+      !stat.isFile() ||
+      stat.size < MIN_JPEG_BYTES ||
+      stat.size > MAX_COMPRESSED_UPLOAD_BYTES
+    ) {
+      throw new BadRequestException(
+        'File JPEG harus valid dan maksimal 10 MB',
+      );
+    }
+
+    const fd = fs.openSync(filePath, 'r');
+    const header = Buffer.alloc(3);
+    try {
+      const bytesRead = fs.readSync(fd, header, 0, 3, 0);
+      if (bytesRead < 3 || !header.equals(JPEG_SIGNATURE)) {
+        throw new BadRequestException(
+          'File harus berupa gambar JPEG yang valid',
+        );
+      }
+    } finally {
+      fs.closeSync(fd);
+    }
+
+    try {
+      const meta = await sharp(filePath).metadata();
+      const width = meta.width ?? 0;
+      const height = meta.height ?? 0;
+      if (
+        meta.format !== 'jpeg' ||
+        width <= 0 ||
+        height <= 0 ||
+        width > MAX_PNG_DIMENSION ||
+        height > MAX_PNG_DIMENSION
+      ) {
+        throw new BadRequestException(
+          'File harus berupa gambar JPEG yang valid',
+        );
+      }
+      return { width, height, bytes: stat.size };
+    } catch (err) {
+      if (err instanceof BadRequestException) throw err;
+      throw new BadRequestException('File harus berupa gambar JPEG yang valid');
     }
   }
 
