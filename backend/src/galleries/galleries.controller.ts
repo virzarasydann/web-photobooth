@@ -31,7 +31,10 @@ import { extname } from 'path';
 import * as fs from 'fs';
 import { type Observable, catchError, throwError } from 'rxjs';
 import type { Response } from 'express';
-import { GalleriesService } from './galleries.service.js';
+import {
+  GalleriesService,
+  getCompressedSiblingPath,
+} from './galleries.service.js';
 import { CreateGalleryDto, ShareGalleryDto } from './dto/create-gallery.dto.js';
 import { UpdateGalleryDto } from './dto/update-gallery.dto.js';
 import type {
@@ -158,12 +161,14 @@ const shareInterceptorOptions = {
 
 function cleanupUploadedFile(file?: Express.Multer.File) {
   if (!file?.path) return;
-  try {
-    if (fs.existsSync(file.path)) {
-      fs.unlinkSync(file.path);
+  for (const candidate of [file.path, getCompressedSiblingPath(file.path)]) {
+    try {
+      if (fs.existsSync(candidate)) {
+        fs.unlinkSync(candidate);
+      }
+    } catch {
+      continue;
     }
-  } catch {
-    return;
   }
 }
 
@@ -242,18 +247,32 @@ export class GalleriesController {
   async getSharedFile(
     @Param('token') token: string,
     @Query('download') download: string | undefined,
+    @Query('variant') variant: string | undefined,
     @Res({ passthrough: true }) res: Response,
   ): Promise<StreamableFile> {
-    const file = await this.galleriesService.getSharedFile(token);
+    const resolvedVariant =
+      variant === undefined || variant === '' || variant === 'original'
+        ? 'original'
+        : variant === 'compressed'
+          ? 'compressed'
+          : null;
+    if (!resolvedVariant) {
+      throw new BadRequestException('Varian file tidak valid');
+    }
+
+    const file = await this.galleriesService.getSharedFile(
+      token,
+      resolvedVariant,
+    );
     const asAttachment = download === '1' || download === 'true';
-    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Type', file.contentType);
     res.setHeader('Content-Length', String(file.size));
     res.setHeader('X-Content-Type-Options', 'nosniff');
     // Prevent edge/proxy caching of token-gated user photos after expiration.
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader(
       'Content-Disposition',
-      `${asAttachment ? 'attachment' : 'inline'}; filename="photobooth-hasil.png"`,
+      `${asAttachment ? 'attachment' : 'inline'}; filename="${file.filename}"`,
     );
     return new StreamableFile(fs.createReadStream(file.absolutePath));
   }
