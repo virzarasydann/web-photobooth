@@ -167,7 +167,7 @@
           <div
             :class="[
               'grid gap-3',
-              metadata.hasCompressed ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1',
+              tampilDuaTombol ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1',
             ]"
           >
             <a
@@ -202,6 +202,7 @@
             </a>
 
             <a
+              v-if="hasOriginalFile"
               :href="downloadOriginalUrl"
               download="photobooth-hasil.png"
               data-testid="hasil-download-btn"
@@ -240,6 +241,27 @@
                 </span>
               </span>
             </a>
+
+            <button
+              v-else-if="metadata.originalPending"
+              type="button"
+              disabled
+              data-testid="hasil-original-pending-btn"
+              class="min-h-[56px] px-4 py-3 rounded-xl text-[#4B5563] bg-[#F5F6F8] border-2 border-[#DCE7E8] flex items-center justify-center gap-2.5 cursor-not-allowed"
+            >
+              <span
+                class="w-4 h-4 shrink-0 rounded-full border-2 border-[#DCE7E8] border-t-[#2F523E] animate-spin motion-reduce:animate-none"
+                aria-hidden="true"
+              ></span>
+              <span class="flex flex-col items-start text-left">
+                <span class="text-sm font-semibold text-[#1C2B22] leading-tight">
+                  Menyiapkan Foto Asli...
+                </span>
+                <span class="text-xs text-[#4B5563] leading-tight mt-0.5">
+                  PNG sedang diunggah
+                </span>
+              </span>
+            </button>
           </div>
 
           <dl
@@ -284,7 +306,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink, useRoute } from 'vue-router'
 import BrandLogo from '@/components/common/Layout/Landing-Page-Public/BrandLogo.vue'
 import {
@@ -303,6 +325,18 @@ const imageKey = ref(0)
 const previewImgRef = ref(null)
 
 let loadId = 0
+let originalPollTimer = null
+let originalPollCount = 0
+const MAX_ORIGINAL_POLLS = 24
+const ORIGINAL_POLL_INTERVAL_MS = 2500
+
+const hentikanPollOriginal = () => {
+  if (originalPollTimer) {
+    clearTimeout(originalPollTimer)
+    originalPollTimer = null
+  }
+  originalPollCount = 0
+}
 
 function formatUkuranFile(bytes) {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) {
@@ -364,6 +398,16 @@ const altFoto = computed(() =>
     : 'Hasil foto photobooth',
 )
 
+const hasOriginalFile = computed(
+  () => metadata.value?.hasOriginal !== false,
+)
+
+const tampilDuaTombol = computed(
+  () =>
+    Boolean(metadata.value?.hasCompressed) &&
+    (hasOriginalFile.value || Boolean(metadata.value?.originalPending)),
+)
+
 const ukuranKompres = computed(() =>
   formatUkuranFile(metadata.value?.compressedBytes),
 )
@@ -401,9 +445,31 @@ const onGambarError = () => {
   gambarMemuat.value = false
 }
 
+const jadwalkanPollOriginal = (token, myLoadId) => {
+  if (originalPollCount >= MAX_ORIGINAL_POLLS) return
+  originalPollTimer = setTimeout(async () => {
+    originalPollTimer = null
+    if (myLoadId !== loadId) return
+    originalPollCount++
+    try {
+      const latest = await fetchSharedPhoto(token)
+      if (myLoadId !== loadId) return
+      metadata.value = latest
+      if (!latest.hasOriginal && latest.originalPending) {
+        jadwalkanPollOriginal(token, myLoadId)
+      }
+    } catch {
+      if (myLoadId === loadId && metadata.value?.originalPending) {
+        jadwalkanPollOriginal(token, myLoadId)
+      }
+    }
+  }, ORIGINAL_POLL_INTERVAL_MS)
+}
+
 const muatHasil = async () => {
   const myLoadId = ++loadId
   const token = tokenAktif.value
+  hentikanPollOriginal()
 
   status.value = 'loading'
   metadata.value = null
@@ -422,6 +488,9 @@ const muatHasil = async () => {
     metadata.value = data
     imageKey.value++
     status.value = 'ready'
+    if (!data.hasOriginal && data.originalPending) {
+      jadwalkanPollOriginal(token, myLoadId)
+    }
     await nextTick()
     if (
       myLoadId === loadId &&
@@ -447,6 +516,11 @@ const muatHasil = async () => {
 
 onMounted(() => {
   muatHasil()
+})
+
+onUnmounted(() => {
+  loadId++
+  hentikanPollOriginal()
 })
 
 watch(tokenAktif, () => {

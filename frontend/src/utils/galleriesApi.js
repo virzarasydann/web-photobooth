@@ -7,6 +7,17 @@ export function uploadSharePhoto(formData) {
   })
 }
 
+export function uploadShareOriginal(token, uploadSecret, formData) {
+  return apiRequest(`/galleries/share/${encodeURIComponent(token)}/original`, {
+    method: 'POST',
+    body: formData,
+    auth: false,
+    headers: {
+      'x-share-upload-secret': uploadSecret,
+    },
+  })
+}
+
 export function fetchSharedPhoto(token) {
   return apiRequest(`/galleries/share/${encodeURIComponent(token)}`, {
     auth: false,

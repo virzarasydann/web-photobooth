@@ -110,15 +110,15 @@
 
       <div
         v-else-if="sesiSelesai && sudahLanjutkan"
-        class="template-action-btn-row flex flex-col sm:flex-row sm:items-center gap-2"
+        class="template-action-btn-row flex flex-col gap-2"
       >
         <div
-          class="template-action-buttons flex flex-row items-center gap-2 flex-1 min-w-0"
+          class="template-action-buttons flex flex-row items-center gap-2 w-full"
         >
           <button
             type="button"
             @click="unduhFoto"
-            class="template-btn-action flex-1 min-w-0 py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold text-white bg-[#CD692C] hover:bg-[#B85820] transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-98 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#CD692C]"
+            class="template-btn-action flex-1 min-w-0 min-h-[42px] py-2 px-3 rounded-xl text-xs font-semibold text-white bg-[#CD692C] hover:bg-[#B85820] transition-all cursor-pointer shadow-xs flex items-center justify-center gap-1.5 active:scale-98 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#CD692C]"
           >
             <svg
               class="w-4 h-4 shrink-0"
@@ -134,18 +134,14 @@
                 d="M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3"
               />
             </svg>
-            <span class="btn-text-full sm:hidden">
-              Unduh Strip Foto (.PNG)
-            </span>
-            <span class="btn-text-short hidden sm:inline">
-              Unduh
-            </span>
+            <span class="btn-text-full">Unduh (.PNG)</span>
+            <span class="btn-text-short hidden">Unduh</span>
           </button>
 
           <button
             type="button"
             @click="cetakFoto"
-            class="template-btn-action shrink-0 py-2 sm:py-2.5 px-2.5 sm:px-3 rounded-xl text-xs font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-gray-50 transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-1.5 active:scale-98 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F523E]"
+            class="template-btn-action flex-1 min-w-0 min-h-[42px] py-2 px-3 rounded-xl text-xs font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-gray-50 transition-all cursor-pointer shadow-2xs flex items-center justify-center gap-1.5 active:scale-98 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2F523E]"
           >
             <svg
               class="w-4 h-4 shrink-0"
@@ -167,81 +163,89 @@
 
         <div
           data-testid="qr-share-box"
-          class="template-qr-box w-full sm:w-[156px] sm:shrink-0 rounded-xl border border-[#DCE7E8] bg-white p-2 flex flex-row sm:flex-col items-center gap-2.5 sm:gap-1.5 shadow-2xs"
+          class="template-qr-box w-full rounded-xl border border-[#DCE7E8] bg-white p-2.5 flex flex-row items-center gap-3 shadow-2xs"
         >
           <template v-if="qrStatus === 'loading'">
             <div
-              class="w-[128px] h-[128px] shrink-0 rounded-lg border border-[#DCE7E8] bg-[#F5F6F8] flex flex-col items-center justify-center gap-1.5 text-[#486153]"
+              class="w-[104px] h-[104px] shrink-0 rounded-lg border border-[#DCE7E8] bg-[#F5F6F8] flex flex-col items-center justify-center gap-1.5 text-[#486153]"
               role="status"
             >
               <span
                 class="w-5 h-5 rounded-full border-2 border-[#DCE7E8] border-t-[#2F523E] animate-spin motion-reduce:animate-none"
               ></span>
-              <span class="text-[11px] font-semibold">Menyiapkan QR...</span>
+              <span class="text-[10px] font-semibold">Menyiapkan...</span>
             </div>
-            <div class="min-w-0 flex-1 sm:flex-none sm:text-center">
-              <p class="text-[11px] font-semibold text-[#1C2B22] leading-tight">
-                Menyiapkan QR
+            <div class="min-w-0 flex-1 text-left">
+              <p class="text-xs font-semibold text-[#1C2B22] leading-tight">
+                Menyiapkan kode QR
               </p>
-              <p class="text-[10px] text-gray-500 mt-0.5 leading-snug sm:hidden">
-                Mengunggah hasil foto pada resolusi asli template.
+              <p class="text-[11px] text-[#4B5563] mt-0.5 leading-snug">
+                Mengunggah pratinjau cepat untuk tautan foto.
               </p>
             </div>
           </template>
 
           <template v-else-if="qrStatus === 'ready' && qrDataUrl">
             <div
-              class="w-[128px] h-[128px] shrink-0 rounded-lg bg-white border border-[#DCE7E8] p-1 flex items-center justify-center"
+              class="w-[104px] h-[104px] shrink-0 rounded-lg bg-white border border-[#DCE7E8] p-1 flex items-center justify-center"
             >
               <img
                 :src="qrDataUrl"
                 alt="Kode QR untuk membuka hasil foto"
-                width="118"
-                height="118"
+                width="96"
+                height="96"
                 class="w-full h-full object-contain block"
               />
             </div>
             <div
-              class="min-w-0 flex-1 sm:flex-none sm:w-full flex flex-col sm:items-center sm:text-center gap-1"
+              class="min-w-0 flex-1 flex flex-col items-start text-left gap-1.5"
             >
-              <p class="text-[11px] font-bold text-[#1C2B22] leading-tight">
+              <p class="text-xs font-bold text-[#1C2B22] leading-tight">
                 Pindai untuk membuka foto
               </p>
-              <div class="flex flex-wrap sm:justify-center items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <a
                   :href="qrShareUrl"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="inline-flex items-center justify-center min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#2F523E] bg-[#F4F8F8] border border-[#DCE7E8] hover:bg-[#2F523E] hover:text-white transition-colors no-underline"
+                  class="inline-flex items-center justify-center min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#2F523E] bg-[#F4F8F8] border border-[#DCE7E8] hover:bg-[#2F523E] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22] transition-colors no-underline cursor-pointer"
                 >
                   Buka
                 </a>
                 <button
                   type="button"
                   @click="salinTautanQr"
-                  class="inline-flex items-center justify-center min-h-[32px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-gray-50 transition-colors cursor-pointer"
+                  class="inline-flex items-center justify-center min-h-[34px] px-2.5 py-1 rounded-lg text-[11px] font-semibold text-[#2F523E] bg-white border border-[#DCE7E8] hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22] transition-colors cursor-pointer"
                 >
                   {{ qrCopied ? 'Tersalin' : 'Salin Tautan' }}
                 </button>
               </div>
+              <p
+                v-if="originalUploadStatus === 'uploading'"
+                role="status"
+                data-testid="qr-original-uploading"
+                class="text-[10px] text-[#4B5563] leading-snug"
+              >
+                Mengunggah foto asli (.PNG) di latar belakang...
+              </p>
             </div>
           </template>
 
           <template v-else-if="qrStatus === 'error'">
             <div
               role="alert"
-              class="min-w-0 flex-1 sm:w-full flex flex-col sm:items-center sm:text-center gap-1.5"
+              class="min-w-0 flex-1 flex flex-col items-start text-left gap-1.5"
             >
               <p class="text-[11px] font-semibold text-red-700 leading-snug">
                 {{ qrError }}
               </p>
-              <p class="text-[10px] text-gray-500 leading-snug">
+              <p class="text-[10px] text-[#4B5563] leading-snug">
                 Unduh dan Cetak tetap bisa dipakai.
               </p>
               <button
                 type="button"
                 @click="cobaLagiQr"
-                class="inline-flex items-center justify-center px-2.5 py-1 rounded-xl text-[11px] font-semibold text-white bg-[#2F523E] hover:bg-[#244030] transition-colors cursor-pointer self-start sm:self-center"
+                class="inline-flex items-center justify-center min-h-[34px] px-3 py-1 rounded-xl text-[11px] font-semibold text-white bg-[#2F523E] hover:bg-[#244030] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22] transition-colors cursor-pointer"
               >
                 Coba Lagi
               </button>
@@ -288,6 +292,7 @@ import QRCode from 'qrcode'
 import {
   buildPublicShareUrl,
   isLocalhostShareUrl,
+  uploadShareOriginal,
   uploadSharePhoto,
 } from '@/utils/galleriesApi.js'
 
@@ -336,7 +341,9 @@ const qrDataUrl = ref('')
 const qrShareUrl = ref('')
 const qrError = ref('')
 const qrCopied = ref(false)
+const originalUploadStatus = ref('idle')
 
+const MAX_COMPRESSED_JPEG_BYTES = 5 * 1024 * 1024
 const UUID_V4_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -416,6 +423,7 @@ const resetQrState = (nextStatus = 'idle') => {
   qrShareUrl.value = ''
   qrError.value = ''
   qrCopied.value = false
+  originalUploadStatus.value = 'idle'
   if (copyResetTimer) {
     clearTimeout(copyResetTimer)
     copyResetTimer = null
@@ -748,6 +756,34 @@ const lanjutkanKeHasil = async () => {
   }
 }
 
+const unggahOriginalDiLatarBelakang = async (
+  exportCanvas,
+  token,
+  uploadSecret,
+  myGen,
+) => {
+  originalUploadStatus.value = 'uploading'
+  try {
+    const pngHasil = await canvasKePngAsli(exportCanvas)
+    if (myGen !== uploadGeneration) return
+    if (!pngHasil) {
+      originalUploadStatus.value = 'error'
+      return
+    }
+    const origFormData = new FormData()
+    origFormData.append('file', pngHasil.blob, 'photobooth-strip.png')
+    await uploadShareOriginal(token, uploadSecret, origFormData)
+    if (myGen !== uploadGeneration) return
+    originalUploadStatus.value = 'done'
+  } catch {
+    if (myGen !== uploadGeneration) return
+    originalUploadStatus.value = 'error'
+  } finally {
+    exportCanvas.width = 0
+    exportCanvas.height = 0
+  }
+}
+
 const unggahDanBuatQr = async (sidikTarget) => {
   const myGen = ++uploadGeneration
   sidikSedangProses = sidikTarget
@@ -756,19 +792,39 @@ const unggahDanBuatQr = async (sidikTarget) => {
   qrDataUrl.value = ''
   qrShareUrl.value = ''
   qrCopied.value = false
+  originalUploadStatus.value = 'idle'
+
+  let exportCanvas = null
+  let backgroundTaken = false
 
   try {
-    const hasil = await eksporStripPng()
-    if (myGen !== uploadGeneration) return
-    if (!hasil) {
+    exportCanvas = eksporStripCanvas()
+    if (!exportCanvas) {
       sidikSedangProses = null
       qrStatus.value = 'error'
       qrError.value = 'Gagal mengekspor foto pada resolusi asli template.'
       return
     }
 
+    // Upload fast compressed JPEG first so QR appears in ~1-2s, then upload lossless PNG in background.
+    const jpegBlob = await canvasKeJpegKompres(exportCanvas)
+    if (myGen !== uploadGeneration) return
+
     const formData = new FormData()
-    formData.append('file', hasil.blob, 'photobooth-strip.png')
+    if (jpegBlob) {
+      formData.append('file', jpegBlob, 'photobooth-strip.jpg')
+    } else {
+      const fallbackPng = await canvasKePngAsli(exportCanvas)
+      if (myGen !== uploadGeneration) return
+      if (!fallbackPng) {
+        sidikSedangProses = null
+        qrStatus.value = 'error'
+        qrError.value = 'Gagal mengekspor foto pada resolusi asli template.'
+        return
+      }
+      formData.append('file', fallbackPng.blob, 'photobooth-strip.png')
+    }
+
     if (UUID_V4_PATTERN.test(sidikTarget.templateId)) {
       formData.append('idTemplates', sidikTarget.templateId)
     }
@@ -793,6 +849,16 @@ const unggahDanBuatQr = async (sidikTarget) => {
     qrStatus.value = 'ready'
     sidikTerunggah = sidikTarget
     sidikSedangProses = null
+
+    if (response.uploadSecret && !response.originalReady) {
+      backgroundTaken = true
+      void unggahOriginalDiLatarBelakang(
+        exportCanvas,
+        response.token,
+        response.uploadSecret,
+        myGen,
+      )
+    }
   } catch (err) {
     if (myGen !== uploadGeneration) return
     sidikSedangProses = null
@@ -800,6 +866,11 @@ const unggahDanBuatQr = async (sidikTarget) => {
     qrError.value =
       err?.message ||
       'Gagal menyiapkan kode QR. Periksa koneksi lalu coba lagi.'
+  } finally {
+    if (exportCanvas && !backgroundTaken) {
+      exportCanvas.width = 0
+      exportCanvas.height = 0
+    }
   }
 }
 
@@ -866,7 +937,7 @@ const bacaDimensiPngBlob = async (blob) => {
   }
 }
 
-const eksporStripPng = async () => {
+const eksporStripCanvas = () => {
   if (
     !stage ||
     skalaSekarang <= 0 ||
@@ -879,10 +950,9 @@ const eksporStripPng = async () => {
   // Konva SceneCanvas floors width * pixelRatio, so exporting at 1 / skalaSekarang can drift by 1px.
   // Resetting stage scale to 1 synchronously during toCanvas renders exact native pixels without DOM reflow.
   const prevScale = { x: stage.scaleX(), y: stage.scaleY() }
-  let exportCanvas
   try {
     stage.scale({ x: 1, y: 1 })
-    exportCanvas = stage.toCanvas({
+    return stage.toCanvas({
       x: 0,
       y: 0,
       width: nativeTemplateWidth,
@@ -892,13 +962,40 @@ const eksporStripPng = async () => {
   } finally {
     stage.scale(prevScale)
   }
+}
 
+const canvasKeJpegKompres = async (sourceCanvas) => {
+  const jpegCanvas = document.createElement('canvas')
+  jpegCanvas.width = sourceCanvas.width
+  jpegCanvas.height = sourceCanvas.height
+  try {
+    const ctx = jpegCanvas.getContext('2d')
+    if (!ctx) return null
+    ctx.fillStyle = '#FFFFFF'
+    ctx.fillRect(0, 0, jpegCanvas.width, jpegCanvas.height)
+    ctx.drawImage(sourceCanvas, 0, 0)
+
+    let blob = null
+    for (const quality of [0.86, 0.76, 0.66]) {
+      blob = await new Promise((resolve) => {
+        jpegCanvas.toBlob((result) => resolve(result), 'image/jpeg', quality)
+      })
+      if (!blob) return null
+      if (blob.size <= MAX_COMPRESSED_JPEG_BYTES) {
+        return blob
+      }
+    }
+    return blob
+  } finally {
+    jpegCanvas.width = 0
+    jpegCanvas.height = 0
+  }
+}
+
+const canvasKePngAsli = async (sourceCanvas) => {
   const blob = await new Promise((resolve) => {
-    exportCanvas.toBlob((result) => resolve(result), 'image/png')
+    sourceCanvas.toBlob((result) => resolve(result), 'image/png')
   })
-  exportCanvas.width = 0
-  exportCanvas.height = 0
-
   if (!blob) return null
   const dimensi = await bacaDimensiPngBlob(blob)
   if (
@@ -913,6 +1010,17 @@ const eksporStripPng = async () => {
     blob,
     width: dimensi.width,
     height: dimensi.height,
+  }
+}
+
+const eksporStripPng = async () => {
+  const exportCanvas = eksporStripCanvas()
+  if (!exportCanvas) return null
+  try {
+    return await canvasKePngAsli(exportCanvas)
+  } finally {
+    exportCanvas.width = 0
+    exportCanvas.height = 0
   }
 }
 

@@ -10,6 +10,8 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  ForbiddenException,
+  Headers,
   Query,
   Res,
   StreamableFile,
@@ -38,6 +40,7 @@ import {
 import { CreateGalleryDto, ShareGalleryDto } from './dto/create-gallery.dto.js';
 import { UpdateGalleryDto } from './dto/update-gallery.dto.js';
 import type {
+  AttachOriginalResult,
   Gallery,
   ShareUploadResult,
   SharedPhotoMetadata,
@@ -136,8 +139,12 @@ const shareStorage = diskStorage({
     }
     cb(null, uploadPath);
   },
-  filename: (_req, _file, cb) => {
-    cb(null, `share-${Date.now()}-${randomUUID().slice(0, 8)}.png`);
+  filename: (_req, file, cb) => {
+    const suffix =
+      file.mimetype.toLowerCase() === 'image/jpeg'
+        ? '.compressed.jpg'
+        : '.png';
+    cb(null, `share-${Date.now()}-${randomUUID().slice(0, 8)}${suffix}`);
   },
 });
 
@@ -149,15 +156,74 @@ const shareInterceptorOptions = {
     file: Express.Multer.File,
     cb: (error: Error | null, acceptFile: boolean) => void,
   ) => {
-    if (file.mimetype.toLowerCase() !== 'image/png') {
+    const mime = file.mimetype.toLowerCase();
+    if (mime !== 'image/png' && mime !== 'image/jpeg') {
       return cb(
-        new BadRequestException('Format file hasil wajib berupa gambar PNG'),
+        new BadRequestException(
+          'Format file hasil wajib berupa gambar PNG atau JPEG',
+        ),
         false,
       );
     }
     cb(null, true);
   },
 };
+
+const shareOriginalStorage = diskStorage({
+  destination: (_req, _file, cb) => {
+    const uploadPath = './uploads/galleries';
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (_req, _file, cb) => {
+    cb(null, `share-orig-tmp-${Date.now()}-${randomUUID().slice(0, 8)}.png`);
+  },
+});
+
+const shareOriginalInterceptorOptions = {
+  storage: shareOriginalStorage,
+  limits: { fileSize: 50 * 1024 * 1024 },
+  fileFilter: (
+    _req: unknown,
+    file: Express.Multer.File,
+    cb: (error: Error | null, acceptFile: boolean) => void,
+  ) => {
+    if (file.mimetype.toLowerCase() !== 'image/png') {
+      return cb(
+        new BadRequestException('Format file foto asli wajib berupa gambar PNG'),
+        false,
+      );
+    }
+    cb(null, true);
+  },
+};
+
+interface OriginalUploadRequest {
+  params?: { token?: string };
+  headers?: Record<string, string | string[] | undefined>;
+}
+
+@Injectable()
+export class ShareOriginalUploadGuard implements CanActivate {
+  constructor(
+    @Inject(GalleriesService)
+    private readonly galleriesService: GalleriesService,
+  ) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest<OriginalUploadRequest>();
+    const token = req.params?.token ?? '';
+    const secret = getHeaderString(req.headers, 'x-share-upload-secret');
+    if (!this.galleriesService.verifyPendingOriginalSecret(token, secret)) {
+      throw new ForbiddenException(
+        'Kunci unggah foto asli tidak valid atau sudah kedaluwarsa',
+      );
+    }
+    return true;
+  }
+}
 
 function cleanupUploadedFile(file?: Express.Multer.File) {
   if (!file?.path) return;
@@ -225,7 +291,7 @@ export class GalleriesController {
   ): Promise<ShareUploadResult> {
     if (!file) {
       throw new BadRequestException(
-        'File foto PNG (field: file) wajib dilampirkan',
+        'File foto (field: file) wajib dilampirkan',
       );
     }
 
@@ -233,8 +299,39 @@ export class GalleriesController {
       return await this.galleriesService.createShare({
         relativePath: `uploads/galleries/${file.filename}`,
         absolutePath: file.path,
+        mimeType: file.mimetype,
         idTemplates: body.idTemplates,
         user,
+      });
+    } catch (err) {
+      cleanupUploadedFile(file);
+      throw err;
+    }
+  }
+
+  @Public()
+  @UseGuards(ShareOriginalUploadGuard)
+  @Post('share/:token/original')
+  @UseInterceptors(
+    CleanupUploadOnErrorInterceptor,
+    FileInterceptor('file', shareOriginalInterceptorOptions),
+  )
+  async uploadShareOriginal(
+    @Param('token') token: string,
+    @Headers('x-share-upload-secret') uploadSecret: string | undefined,
+    @UploadedFile() file: Express.Multer.File,
+  ): Promise<AttachOriginalResult> {
+    if (!file) {
+      throw new BadRequestException(
+        'File foto asli PNG (field: file) wajib dilampirkan',
+      );
+    }
+
+    try {
+      return await this.galleriesService.attachOriginalPng({
+        token,
+        secret: uploadSecret,
+        absolutePath: file.path,
       });
     } catch (err) {
       cleanupUploadedFile(file);
