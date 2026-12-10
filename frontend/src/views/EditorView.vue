@@ -360,9 +360,6 @@
           <thead>
             <tr class="bg-[#E6F0EB]">
               <th class="px-4 py-3 font-semibold">No</th>
-              <th class="px-4 py-3 font-semibold">
-                Gambar
-              </th>
               <th class="px-4 py-3 font-semibold">Nama</th>
               <th class="px-4 py-3 font-semibold">
                 Deskripsi
@@ -395,13 +392,6 @@
               class="border-t border-[#dce8e2]"
             >
               <td class="px-4 py-3">{{ index + 1 }}</td>
-              <td class="px-4 py-3">
-                <img
-                  :src="item.backgroundUrl"
-                  :alt="item.name"
-                  class="h-14 w-10 rounded border border-[#dce8e2] object-cover"
-                />
-              </td>
               <td class="px-4 py-3 font-semibold">
                 {{ item.name }}
               </td>
@@ -438,13 +428,16 @@
               </td>
               <td class="px-4 py-3 text-center">
                 <div class="flex items-center justify-center gap-1.5">
-                  <button
-                    type="button"
-                    @click="bukaPreview(item)"
-                    class="rounded-lg border-2 border-[#153A2B] px-3 py-1.5 text-xs font-semibold hover:bg-[#FCC046]"
+                  <RouterLink
+                    :to="{
+                      name: 'editor-template-preview',
+                      params: { id: item.id },
+                    }"
+                    data-testid="editor-preview-link"
+                    class="inline-flex items-center justify-center rounded-lg border-2 border-[#153A2B] px-3 py-1.5 text-xs font-semibold text-[#153A2B] hover:bg-[#FCC046] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#153A2B] no-underline cursor-pointer"
                   >
                     Preview
-                  </button>
+                  </RouterLink>
                   <button
                     type="button"
                     @click="mulaiEditTemplate(item)"
@@ -467,79 +460,12 @@
         </table>
       </div>
     </div>
-
-    <!-- Popup Preview Template -->
-    <div
-      v-if="templateDipilih"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
-      @click.self="tutupPreview"
-    >
-      <div
-        class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border-2 border-[#153A2B] bg-white p-5 shadow-[6px_6px_0_#153A2B]"
-      >
-        <div
-          class="mb-3 flex items-start justify-between gap-3"
-        >
-          <div>
-            <h3 class="font-bold">
-              {{ templateDipilih.name }}
-            </h3>
-            <p class="text-xs text-[#5b6b64]">
-              {{ templateDipilih.description }} ·
-              {{ templateDipilih.slot }} slot
-            </p>
-          </div>
-          <button
-            type="button"
-            @click="tutupPreview"
-            class="text-sm font-semibold text-[#B42318] hover:underline"
-          >
-            Tutup
-          </button>
-        </div>
-
-        <!-- Gambar template, kotak slot ditumpuk di atasnya -->
-        <div class="relative mx-auto w-fit">
-          <img
-            :src="templateDipilih.backgroundUrl"
-            :alt="templateDipilih.name"
-            class="block max-h-[65vh] w-auto rounded border border-[#dce8e2]"
-            @load="gambarSelesaiDimuat"
-          />
-
-          <div v-if="lebarAsli > 0">
-            <div
-              v-for="(s, i) in templateDipilih.slotsConfig"
-              :key="i"
-              class="absolute flex items-center justify-center border-2 border-[#153A2B] bg-[#FCC046]/50 text-xs font-bold"
-              :class="
-                s.shape === 'circle' ? 'rounded-full' : ''
-              "
-              :style="{
-                left: (s.x / lebarAsli) * 100 + '%',
-                top: (s.y / tinggiAsli) * 100 + '%',
-                width: (s.width / lebarAsli) * 100 + '%',
-                height: (s.height / tinggiAsli) * 100 + '%',
-              }"
-            >
-              {{ s.slotIndex }}
-            </div>
-          </div>
-        </div>
-
-        <p
-          v-if="!templateDipilih.slotsConfig"
-          class="mt-3 text-center text-xs text-[#5b6b64] italic"
-        >
-          Template ini belum punya data posisi slot.
-        </p>
-      </div>
-    </div>
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { RouterLink } from 'vue-router'
 import Konva from 'konva'
 import { ROLE } from '@/config/authConfig.js'
 import { getUserRole } from '@/utils/authToken.js'
@@ -589,30 +515,6 @@ let layer = null
 let transformer = null
 // Menyimpan objek Konva tiap slot, kuncinya adalah id slot
 let daftarNode = {}
-
-// Data untuk popup preview template
-const templateDipilih = ref(null)
-const lebarAsli = ref(0)
-const tinggiAsli = ref(0)
-
-// Buka popup preview
-const bukaPreview = (item) => {
-  lebarAsli.value = 0
-  tinggiAsli.value = 0
-  templateDipilih.value = item
-}
-
-// Tutup popup preview
-const tutupPreview = () => {
-  templateDipilih.value = null
-}
-
-// Setelah gambar tampil, ambil ukuran aslinya
-// supaya posisi kotak slot bisa dihitung dengan benar
-const gambarSelesaiDimuat = (e) => {
-  lebarAsli.value = e.target.naturalWidth
-  tinggiAsli.value = e.target.naturalHeight
-}
 
 // 1. Handle Upload Gambar Background
 const canvasWrapperRef = ref(null)
