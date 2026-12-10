@@ -10,17 +10,180 @@ import {
   UseInterceptors,
   UploadedFile,
   BadRequestException,
+  Query,
+  Res,
+  StreamableFile,
+  Injectable,
+  Inject,
+  Optional,
+  UseGuards,
+  HttpException,
+  HttpStatus,
+  type CanActivate,
+  type CallHandler,
+  type ExecutionContext,
+  type NestInterceptor,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
+import { randomUUID } from 'crypto';
 import { extname } from 'path';
 import * as fs from 'fs';
+import { type Observable, catchError, throwError } from 'rxjs';
+import type { Response } from 'express';
 import { GalleriesService } from './galleries.service.js';
-import { CreateGalleryDto } from './dto/create-gallery.dto.js';
+import { CreateGalleryDto, ShareGalleryDto } from './dto/create-gallery.dto.js';
 import { UpdateGalleryDto } from './dto/update-gallery.dto.js';
-import type { Gallery } from './galleries.service.js';
+import type {
+  Gallery,
+  ShareUploadResult,
+  SharedPhotoMetadata,
+} from './galleries.service.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import { OptionalPublic } from '../auth/decorators/optional-public.decorator.js';
+import { Public } from '../auth/decorators/public.decorator.js';
 import type { AuthUser } from '../auth/strategies/jwt.strategy.js';
+
+const SHARE_RATE_LIMIT_MAX = 20;
+const SHARE_RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+const SHARE_RATE_LIMIT_MAX_BUCKETS = 10_000;
+const SHARE_RATE_LIMIT_CLOCK = Symbol('SHARE_RATE_LIMIT_CLOCK');
+const LOOPBACK_ADDRESSES = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+interface RateLimitRequest {
+  ip?: string;
+  headers?: Record<string, string | string[] | undefined>;
+  socket?: { remoteAddress?: string };
+}
+
+function getHeaderString(
+  headers: Record<string, string | string[] | undefined> | undefined,
+  name: string,
+): string | undefined {
+  const value = headers?.[name];
+  if (typeof value === 'string') return value.trim() || undefined;
+  if (Array.isArray(value) && typeof value[0] === 'string') {
+    return value[0].trim() || undefined;
+  }
+  return undefined;
+}
+
+function resolveClientIp(req: RateLimitRequest): string {
+  const peer = req.socket?.remoteAddress ?? req.ip ?? 'unknown';
+  // Trust Cloudflare/proxy IP headers only when connected through a local reverse proxy.
+  if (LOOPBACK_ADDRESSES.has(peer)) {
+    const cfIp = getHeaderString(req.headers, 'cf-connecting-ip');
+    if (cfIp) return cfIp;
+    const forwarded = getHeaderString(req.headers, 'x-forwarded-for');
+    if (forwarded) {
+      const first = forwarded.split(',')[0]?.trim();
+      if (first) return first;
+    }
+  }
+  return req.ip || peer;
+}
+
+@Injectable()
+export class ShareRateLimitGuard implements CanActivate {
+  private readonly buckets = new Map<string, number[]>();
+
+  constructor(
+    @Optional()
+    @Inject(SHARE_RATE_LIMIT_CLOCK)
+    private readonly nowFn: () => number = () => Date.now(),
+  ) {}
+
+  canActivate(context: ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest<RateLimitRequest>();
+    const ip = resolveClientIp(req);
+    const now = this.nowFn();
+    const cutoff = now - SHARE_RATE_LIMIT_WINDOW_MS;
+
+    if (this.buckets.size >= SHARE_RATE_LIMIT_MAX_BUCKETS) {
+      for (const [key, times] of this.buckets) {
+        const active = times.filter((t) => t > cutoff);
+        if (active.length === 0) {
+          this.buckets.delete(key);
+        } else {
+          this.buckets.set(key, active);
+        }
+      }
+    }
+
+    const recent = (this.buckets.get(ip) ?? []).filter((t) => t > cutoff);
+    if (recent.length >= SHARE_RATE_LIMIT_MAX) {
+      this.buckets.set(ip, recent);
+      throw new HttpException(
+        'Terlalu banyak unggahan dari perangkat ini. Coba lagi dalam satu jam.',
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    recent.push(now);
+    this.buckets.set(ip, recent);
+    return true;
+  }
+}
+
+const shareStorage = diskStorage({
+  destination: (_req, _file, cb) => {
+    const uploadPath = './uploads/galleries';
+    if (!fs.existsSync(uploadPath)) {
+      fs.mkdirSync(uploadPath, { recursive: true });
+    }
+    cb(null, uploadPath);
+  },
+  filename: (_req, _file, cb) => {
+    cb(null, `share-${Date.now()}-${randomUUID().slice(0, 8)}.png`);
+  },
+});
+
+const shareInterceptorOptions = {
+  storage: shareStorage,
+  limits: { fileSize: 50 * 1024 * 1024 },
+  fileFilter: (
+    _req: unknown,
+    file: Express.Multer.File,
+    cb: (error: Error | null, acceptFile: boolean) => void,
+  ) => {
+    if (file.mimetype.toLowerCase() !== 'image/png') {
+      return cb(
+        new BadRequestException('Format file hasil wajib berupa gambar PNG'),
+        false,
+      );
+    }
+    cb(null, true);
+  },
+};
+
+function cleanupUploadedFile(file?: Express.Multer.File) {
+  if (!file?.path) return;
+  try {
+    if (fs.existsSync(file.path)) {
+      fs.unlinkSync(file.path);
+    }
+  } catch {
+    return;
+  }
+}
+
+@Injectable()
+class CleanupUploadOnErrorInterceptor implements NestInterceptor {
+  intercept(
+    context: ExecutionContext,
+    next: CallHandler,
+  ): Observable<unknown> {
+    const req = context
+      .switchToHttp()
+      .getRequest<{ file?: Express.Multer.File }>();
+    return next.handle().pipe(
+      catchError((err: unknown) => {
+        cleanupUploadedFile(req?.file);
+        return throwError(() => err);
+      }),
+    );
+  }
+}
 
 const storage = diskStorage({
   destination: (req, file, cb) => {
@@ -42,6 +205,66 @@ const storage = diskStorage({
 @Controller('galleries')
 export class GalleriesController {
   constructor(private readonly galleriesService: GalleriesService) {}
+
+  @OptionalPublic()
+  @UseGuards(ShareRateLimitGuard)
+  @Post('share')
+  @UseInterceptors(
+    CleanupUploadOnErrorInterceptor,
+    FileInterceptor('file', shareInterceptorOptions),
+  )
+  async share(
+    @UploadedFile() file: Express.Multer.File,
+    @Body() body: ShareGalleryDto,
+    @CurrentUser() user?: AuthUser,
+  ): Promise<ShareUploadResult> {
+    if (!file) {
+      throw new BadRequestException(
+        'File foto PNG (field: file) wajib dilampirkan',
+      );
+    }
+
+    try {
+      return await this.galleriesService.createShare({
+        relativePath: `uploads/galleries/${file.filename}`,
+        absolutePath: file.path,
+        idTemplates: body.idTemplates,
+        user,
+      });
+    } catch (err) {
+      cleanupUploadedFile(file);
+      throw err;
+    }
+  }
+
+  @Public()
+  @Get('share/:token/file')
+  async getSharedFile(
+    @Param('token') token: string,
+    @Query('download') download: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const file = await this.galleriesService.getSharedFile(token);
+    const asAttachment = download === '1' || download === 'true';
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Content-Length', String(file.size));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    // Prevent edge/proxy caching of token-gated user photos after expiration.
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.setHeader(
+      'Content-Disposition',
+      `${asAttachment ? 'attachment' : 'inline'}; filename="photobooth-hasil.png"`,
+    );
+    return new StreamableFile(fs.createReadStream(file.absolutePath));
+  }
+
+  @Public()
+  @Get('share/:token')
+  getSharedMetadata(
+    @Param('token') token: string,
+  ): Promise<SharedPhotoMetadata> {
+    return this.galleriesService.getSharedMetadata(token);
+  }
 
   /**
    * Endpoint upload file langsung (multipart/form-data)
