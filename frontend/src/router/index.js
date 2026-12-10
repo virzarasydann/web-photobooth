@@ -78,6 +78,12 @@ const router = createRouter({
           meta: { roles: ACCESS.ADMIN_AREA },
         },
         {
+          path: 'editor/preview/:id',
+          name: 'editor-template-preview',
+          component: () => import('@/views/TemplatePreviewView.vue'),
+          meta: { roles: ACCESS.ADMIN_AREA },
+        },
+        {
           path: 'user',
           name: 'photobooth-user',
           redirect: '/member',

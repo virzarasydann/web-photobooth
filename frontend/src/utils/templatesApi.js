@@ -68,6 +68,11 @@ export async function fetchManageTemplates() {
   return normalizeList(data)
 }
 
+export async function fetchTemplateById(id) {
+  const data = await apiRequest(`/templates/${encodeURIComponent(id)}`)
+  return normalizeTemplate(data)
+}
+
 export async function createTemplate(formData) {
   const data = await apiRequest('/templates', {
     method: 'POST',
