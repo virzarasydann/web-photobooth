@@ -328,6 +328,7 @@ const emit = defineEmits([
   'muatUlangTemplate',
   'reset',
   'pilihSlot',
+  'slotsResolved',
 ])
 
 const modalTemplate = ref(false)
@@ -590,6 +591,10 @@ const renderCanvas = async () => {
     nativeWidth,
     nativeHeight,
   )
+  emit('slotsResolved', {
+    templateId: currentTemplate.id,
+    slots: daftarSlot,
+  })
 
   let adaFotoGagal = false
 

@@ -1,5 +1,8 @@
 <template>
-  <section class="camera-section min-h-0 lg:h-full flex flex-col justify-between py-1">
+  <section
+    class="camera-section min-h-0 lg:h-full flex flex-col justify-between py-1"
+    :style="{ '--camera-aspect': String(viewfinderAspect) }"
+  >
     <div class="camera-header flex items-center justify-between flex-wrap gap-2 pb-2 border-b border-[#DCE7E8] shrink-0">
       <div class="flex items-center gap-2">
         <h2 class="camera-title font-bold text-base md:text-lg text-[#1C2B22]">Live Camera</h2>
@@ -20,7 +23,7 @@
         </span>
       </div>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
         <div
           v-if="canonConnected || cameraSource === 'canon'"
           class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#DCE7E8] shadow-2xs gap-1"
@@ -45,6 +48,38 @@
           </button>
         </div>
 
+        <div
+          role="group"
+          aria-label="Mode tampilan kamera"
+          data-testid="camera-display-mode-toggle"
+          class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#DCE7E8] shadow-2xs gap-1"
+        >
+          <button
+            type="button"
+            data-testid="camera-mode-template"
+            :aria-pressed="displayMode === 'template'"
+            :disabled="isCounting || isCanonBusy"
+            @click="setDisplayMode('template')"
+            class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22]"
+            :class="displayMode === 'template' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+            title="Sesuaikan tampilan dan hasil potong kamera mengikuti rasio slot template aktif"
+          >
+            Ikuti Template
+          </button>
+          <button
+            type="button"
+            data-testid="camera-mode-default"
+            :aria-pressed="displayMode === 'default'"
+            :disabled="isCounting || isCanonBusy"
+            @click="setDisplayMode('default')"
+            class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22]"
+            :class="displayMode === 'default' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+            title="Tampilan kamera lebar 16:9 bawaan"
+          >
+            Default
+          </button>
+        </div>
+
         <div class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#DCE7E8] shadow-2xs gap-1">
           <button v-for="sec in [3, 5, 10]" :key="sec" type="button" @click="timerDuration = sec"
             class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer"
@@ -66,13 +101,15 @@
 
     <div class="camera-viewfinder-wrapper flex-1 min-h-[220px] lg:min-h-0 w-full flex items-center justify-center my-auto py-1">
       <div
-        class="camera-viewfinder-box relative flex items-center justify-center rounded-2xl shadow-xl transition-all duration-300 mx-auto"
+        data-testid="camera-viewfinder-box"
+        :data-display-mode="displayMode"
+        class="camera-viewfinder-box relative flex items-center justify-center rounded-2xl shadow-xl transition-all duration-200 motion-reduce:transition-none mx-auto"
         :class="[
           isCameraReady
-            ? 'w-auto h-full max-w-full max-h-[360px] sm:max-h-[420px] md:max-h-[480px] lg:max-h-[520px] xl:max-h-[600px] 2xl:max-h-[700px] aspect-video bg-black overflow-hidden border border-black/20'
-            : 'w-auto h-full max-w-full max-h-[360px] sm:max-h-[420px] md:max-h-[480px] lg:max-h-[520px] xl:max-h-[600px] 2xl:max-h-[700px] aspect-video bg-[#111A15] border border-[#2F523E]/30 overflow-y-auto no-scrollbar p-2 sm:p-3 lg:p-4'
+            ? 'bg-black overflow-hidden border border-black/20'
+            : 'bg-[#111A15] border border-[#2F523E]/30 overflow-y-auto no-scrollbar p-2 sm:p-3 lg:p-4'
         ]"
-        :style="isCameraReady ? { aspectRatio: '16/9' } : undefined">
+      >
         <div v-if="snapshotError"
           class="absolute top-3 left-3 right-3 z-30 bg-red-600/90 backdrop-blur-sm text-white px-3 py-2 rounded-xl text-xs flex items-center justify-between gap-2 shadow-lg border border-red-400/40">
           <div class="flex items-center gap-2">
@@ -137,7 +174,7 @@
             :style="{ filter: filterMap[selectedFilter] || 'none' }"
             @error="handleCanonStreamError"
           />
-          <video v-else ref="videoRef" autoplay playsinline muted @loadedmetadata="onVideoMetadata"
+          <video v-else ref="videoRef" autoplay playsinline muted
             class="w-full h-full object-cover transition-transform duration-200" :class="{ '-scale-x-100': isMirrored }"
             :style="{ filter: filterMap[selectedFilter] || 'none' }"></video>
         </div>
@@ -238,7 +275,14 @@
           :class="isFlash ? 'opacity-95' : 'opacity-0'"></div>
 
         <div
-          v-if="isCameraReady"
+          v-if="isCameraReady && isTemplateCircleActive"
+          data-testid="camera-circle-guide"
+          class="absolute inset-0 pointer-events-none flex items-center justify-center p-2"
+        >
+          <span class="aspect-square max-h-full max-w-full h-full rounded-full border-2 border-dashed border-white/80"></span>
+        </div>
+        <div
+          v-else-if="isCameraReady"
           class="absolute inset-3 pointer-events-none border border-white/20 rounded-xl flex flex-col justify-between p-2">
           <div class="flex justify-between">
             <span class="w-2.5 h-2.5 border-t-2 border-l-2 border-white/70"></span>
@@ -447,6 +491,10 @@ const props = defineProps({
   retakePhotoUrl: {
     type: String,
     default: null
+  },
+  activeTemplateSlot: {
+    type: Object,
+    default: null
   }
 })
 
@@ -460,6 +508,20 @@ const emit = defineEmits([
   'cameraReady'
 ])
 
+const DISPLAY_MODE_STORAGE_KEY = 'prithalize_camera_display_mode'
+const DEFAULT_CAMERA_ASPECT = 16 / 9
+const MIN_SLOT_ASPECT = 0.45
+const MAX_SLOT_ASPECT = 2.4
+
+const loadSavedDisplayMode = () => {
+  try {
+    const saved = localStorage.getItem(DISPLAY_MODE_STORAGE_KEY)
+    return saved === 'default' ? 'default' : 'template'
+  } catch {
+    return 'template'
+  }
+}
+
 const videoRef = ref(null)
 const mediaStream = ref(null)
 const timerDuration = ref(3)
@@ -468,7 +530,33 @@ const countdown = ref(null)
 const isFlash = ref(false)
 const isMirrored = ref(true)
 const selectedFilter = ref('normal')
-const cameraAspect = ref(16 / 9)
+const displayMode = ref(loadSavedDisplayMode())
+
+const setDisplayMode = (mode) => {
+  const next = mode === 'default' ? 'default' : 'template'
+  displayMode.value = next
+  try {
+    localStorage.setItem(DISPLAY_MODE_STORAGE_KEY, next)
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
+const activeTargetAspect = computed(() => {
+  if (displayMode.value === 'template') {
+    const slotAspect = Number(props.activeTemplateSlot?.aspect)
+    if (Number.isFinite(slotAspect) && slotAspect > 0) {
+      return Math.min(MAX_SLOT_ASPECT, Math.max(MIN_SLOT_ASPECT, slotAspect))
+    }
+  }
+  return DEFAULT_CAMERA_ASPECT
+})
+
+const isTemplateCircleActive = computed(
+  () =>
+    displayMode.value === 'template' &&
+    props.activeTemplateSlot?.shape === 'circle',
+)
 
 const isLoadingCamera = ref(true)
 const cameraError = ref(null)
@@ -505,10 +593,9 @@ const isCameraReady = computed(() =>
     : Boolean(mediaStream.value),
 )
 
-const onVideoMetadata = () => {
-  // Selalu kunci rasio viewfinder photobooth ke 16:9 widescreen
-  cameraAspect.value = 16 / 9
-}
+const viewfinderAspect = computed(() =>
+  isCameraReady.value ? activeTargetAspect.value : DEFAULT_CAMERA_ASPECT,
+)
 
 const filterOptions = [
   { id: 'normal', label: 'Normal' },
@@ -654,19 +741,22 @@ const triggerCapture = async () => {
   }, 300)
 }
 
-const drawCenterCrop16x9 = (source, width, height, mirror) => {
-  const targetAspect = 16 / 9
+const drawCenterCrop = (source, width, height, targetAspect, mirror) => {
+  const resolvedAspect =
+    Number.isFinite(targetAspect) && targetAspect > 0
+      ? targetAspect
+      : DEFAULT_CAMERA_ASPECT
   const sourceAspect = width / height
   let srcX = 0
   let srcY = 0
   let srcW = width
   let srcH = height
 
-  if (sourceAspect < targetAspect) {
-    srcH = Math.round(width / targetAspect)
+  if (sourceAspect < resolvedAspect) {
+    srcH = Math.round(width / resolvedAspect)
     srcY = Math.round((height - srcH) / 2)
-  } else if (sourceAspect > targetAspect) {
-    srcW = Math.round(height * targetAspect)
+  } else if (sourceAspect > resolvedAspect) {
+    srcW = Math.round(height * resolvedAspect)
     srcX = Math.round((width - srcW) / 2)
   }
 
@@ -735,7 +825,13 @@ const takeCanonSnapshot = async () => {
     try {
       if (isUnmounted) return
       // Hasil Canon tidak di-mirror agar teks dan posisi subjek tetap natural
-      drawCenterCrop16x9(decoded.source, decoded.width, decoded.height, false)
+      drawCenterCrop(
+        decoded.source,
+        decoded.width,
+        decoded.height,
+        activeTargetAspect.value,
+        false,
+      )
       const snapshotUrl = canvas.toDataURL('image/jpeg', 0.94)
       emit('capture', { url: snapshotUrl })
     } finally {
@@ -823,7 +919,13 @@ const takeSnapshot = () => {
       throw new Error('Dimensi frame kamera tidak valid atau video belum termuat.')
     }
 
-    drawCenterCrop16x9(video, width, height, isMirrored.value)
+    drawCenterCrop(
+      video,
+      width,
+      height,
+      activeTargetAspect.value,
+      isMirrored.value,
+    )
 
     const snapshotUrl = canvas.toDataURL('image/png')
     emit('capture', {
@@ -968,9 +1070,6 @@ const startCamera = async () => {
     }
     if (videoRef.value) {
       videoRef.value.srcObject = stream
-      videoRef.value.onloadedmetadata = () => {
-        cameraAspect.value = 16 / 9
-      }
     }
 
     const [videoTrack] = stream.getVideoTracks()
@@ -1111,7 +1210,45 @@ onUnmounted(() => {
 }
 
 .camera-viewfinder-box {
-  aspect-ratio: 16 / 9 !important;
+  --vf-max-h: 360px;
+  aspect-ratio: var(--camera-aspect, 1.777778);
+  width: min(100%, calc(var(--vf-max-h) * var(--camera-aspect, 1.777778)));
+  max-width: 100%;
+  max-height: var(--vf-max-h);
+  height: auto;
+}
+
+@media (min-width: 640px) {
+  .camera-viewfinder-box {
+    --vf-max-h: 420px;
+  }
+}
+
+@media (min-width: 768px) {
+  .camera-viewfinder-box {
+    --vf-max-h: 480px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .camera-viewfinder-box {
+    --vf-max-h: clamp(240px, 50dvh, 520px);
+    max-height: min(100%, var(--vf-max-h));
+  }
+}
+
+@media (min-width: 1280px) {
+  .camera-viewfinder-box {
+    --vf-max-h: clamp(260px, 54dvh, 600px);
+    max-height: min(100%, var(--vf-max-h));
+  }
+}
+
+@media (min-width: 1536px) {
+  .camera-viewfinder-box {
+    --vf-max-h: clamp(280px, 60dvh, 700px);
+    max-height: min(100%, var(--vf-max-h));
+  }
 }
 
 @media (max-width: 1023px) {
@@ -1119,7 +1256,7 @@ onUnmounted(() => {
     position: static !important;
     width: 100% !important;
     height: 100% !important;
-    aspect-ratio: 16 / 9 !important;
+    aspect-ratio: var(--camera-aspect, 1.777778) !important;
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
@@ -1129,7 +1266,7 @@ onUnmounted(() => {
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
-    aspect-ratio: 16 / 9 !important;
+    aspect-ratio: var(--camera-aspect, 1.777778) !important;
   }
 }
 @media (min-width: 1024px) {
@@ -1137,9 +1274,9 @@ onUnmounted(() => {
     position: absolute !important;
     top: 1rem !important;
     right: 1rem !important;
-    width: 14rem !important;
+    width: min(14rem, calc(8.5rem * var(--camera-aspect, 1.777778))) !important;
     height: auto !important;
-    aspect-ratio: 16 / 9 !important;
+    aspect-ratio: var(--camera-aspect, 1.777778) !important;
     border-radius: 0.85rem !important;
     border: 2.5px solid #ffffff !important;
     box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4) !important;
@@ -1152,14 +1289,14 @@ onUnmounted(() => {
     width: 100% !important;
     height: 100% !important;
     object-fit: cover !important;
-    aspect-ratio: 16 / 9 !important;
+    aspect-ratio: var(--camera-aspect, 1.777778) !important;
   }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
   .camera-section {
     --vh-camera: clamp(210px, 56vh, 245px);
-    --vw-camera: calc(var(--vh-camera) * 16 / 9);
+    --vw-camera: min(55vw, calc(var(--vh-camera) * var(--camera-aspect, 1.777778)));
     display: grid !important;
     grid-template-columns: var(--vw-camera) minmax(0, 1fr) !important;
     grid-template-areas:
@@ -1223,7 +1360,7 @@ onUnmounted(() => {
     height: var(--vh-camera) !important;
     min-height: var(--vh-camera) !important;
     max-height: var(--vh-camera) !important;
-    aspect-ratio: 16/9 !important;
+    aspect-ratio: var(--camera-aspect, 1.777778) !important;
     padding: 0 !important;
     margin: 0 !important;
     transition: none !important;
