@@ -81,6 +81,24 @@
         </div>
 
         <div class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#DCE7E8] shadow-2xs gap-1">
+          <button
+            type="button"
+            data-testid="camera-mirror-toggle"
+            :aria-pressed="isMirrored"
+            :disabled="isCounting || isCanonBusy"
+            @click="toggleMirror"
+            class="camera-timer-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22]"
+            :class="isMirrored ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+            :title="isMirrored ? 'Tampilan dan hasil foto dibalik kiri-kanan (seperti cermin)' : 'Tampilan dan hasil foto asli tanpa dibalik kiri-kanan'"
+          >
+            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+            </svg>
+            <span>Flip</span>
+          </button>
+        </div>
+
+        <div class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#DCE7E8] shadow-2xs gap-1">
           <button v-for="sec in [3, 5, 10]" :key="sec" type="button" @click="timerDuration = sec"
             class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer"
             :class="timerDuration === sec ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'">
@@ -170,12 +188,13 @@
             v-if="cameraSource === 'canon'"
             :src="activeCanonLiveUrl"
             alt="Canon DSLR Live View"
-            class="w-full h-full object-cover"
+            class="w-full h-full object-cover transition-transform duration-200 motion-reduce:transition-none"
+            :class="{ '-scale-x-100': isMirrored }"
             :style="{ filter: filterMap[selectedFilter] || 'none' }"
             @error="handleCanonStreamError"
           />
           <video v-else ref="videoRef" autoplay playsinline muted
-            class="w-full h-full object-cover transition-transform duration-200" :class="{ '-scale-x-100': isMirrored }"
+            class="w-full h-full object-cover transition-transform duration-200 motion-reduce:transition-none" :class="{ '-scale-x-100': isMirrored }"
             :style="{ filter: filterMap[selectedFilter] || 'none' }"></video>
         </div>
 
@@ -509,6 +528,7 @@ const emit = defineEmits([
 ])
 
 const DISPLAY_MODE_STORAGE_KEY = 'prithalize_camera_display_mode'
+const MIRROR_MODE_STORAGE_KEY = 'prithalize_camera_mirror_mode'
 const DEFAULT_CAMERA_ASPECT = 16 / 9
 const MIN_SLOT_ASPECT = 0.45
 const MAX_SLOT_ASPECT = 2.4
@@ -522,15 +542,33 @@ const loadSavedDisplayMode = () => {
   }
 }
 
+const loadSavedMirrorMode = () => {
+  try {
+    const saved = localStorage.getItem(MIRROR_MODE_STORAGE_KEY)
+    return saved === 'false' ? false : true
+  } catch {
+    return true
+  }
+}
+
 const videoRef = ref(null)
 const mediaStream = ref(null)
 const timerDuration = ref(3)
 const isCounting = ref(false)
 const countdown = ref(null)
 const isFlash = ref(false)
-const isMirrored = ref(true)
+const isMirrored = ref(loadSavedMirrorMode())
 const selectedFilter = ref('normal')
 const displayMode = ref(loadSavedDisplayMode())
+
+const toggleMirror = () => {
+  isMirrored.value = !isMirrored.value
+  try {
+    localStorage.setItem(MIRROR_MODE_STORAGE_KEY, String(isMirrored.value))
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
 
 const setDisplayMode = (mode) => {
   const next = mode === 'default' ? 'default' : 'template'
@@ -824,13 +862,12 @@ const takeCanonSnapshot = async () => {
     const decoded = await decodeBlobToDrawable(photo.blob)
     try {
       if (isUnmounted) return
-      // Hasil Canon tidak di-mirror agar teks dan posisi subjek tetap natural
       drawCenterCrop(
         decoded.source,
         decoded.width,
         decoded.height,
         activeTargetAspect.value,
-        false,
+        isMirrored.value,
       )
       const snapshotUrl = canvas.toDataURL('image/jpeg', 0.94)
       emit('capture', { url: snapshotUrl })
