@@ -23,87 +23,159 @@
         </span>
       </div>
 
-      <div class="flex items-center gap-2 flex-wrap">
-        <div
-          v-if="canonConnected || cameraSource === 'canon'"
-          class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#DCE7E8] shadow-2xs gap-1"
+      <div ref="settingsMenuRef" class="relative">
+        <button
+          type="button"
+          :aria-expanded="showCameraSettings"
+          aria-label="Pengaturan kamera"
+          @click="showCameraSettings = !showCameraSettings"
+          class="camera-timer-btn relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-[#DCE7E8] text-xs font-semibold text-[#486153] hover:text-[#2F523E] hover:bg-gray-50 shadow-2xs transition-all cursor-pointer"
+          :class="showCameraSettings ? 'bg-[#EAF2EE] text-[#2F523E] border-[#2F523E]/40' : ''"
+          title="Pengaturan kamera, timer, dan mode foto"
         >
-          <button
-            type="button"
-            :disabled="isCounting || isCanonBusy"
-            @click="selectCameraSource('webcam')"
-            class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
-            :class="cameraSource === 'webcam' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
-          >
-            Webcam
-          </button>
-          <button
-            type="button"
-            :disabled="isCounting || isCanonBusy || !canonConnected"
-            @click="selectCameraSource('canon')"
-            class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:opacity-50"
-            :class="cameraSource === 'canon' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
-          >
-            Canon DSLR
-          </button>
-        </div>
+          <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 0 1 1.37.49l1.296 2.247a1.125 1.125 0 0 1-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 0 1 0 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 0 1-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 0 1-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.94-1.11.94h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 0 1-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 0 1-1.369-.49l-1.297-2.247a1.125 1.125 0 0 1 .26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 0 1 0-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 0 1-.26-1.43l1.297-2.247a1.125 1.125 0 0 1 1.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28Z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z" />
+          </svg>
+          <span class="hidden sm:inline">Pengaturan</span>
+          <span
+            v-if="canonConnected"
+            class="w-2 h-2 rounded-full bg-emerald-500"
+            title="Canon DSLR terdeteksi"
+          ></span>
+        </button>
 
         <div
-          role="group"
-          aria-label="Mode tampilan kamera"
-          data-testid="camera-display-mode-toggle"
-          class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#DCE7E8] shadow-2xs gap-1"
+          v-show="showCameraSettings"
+          class="absolute right-0 top-full mt-1.5 w-68 max-w-[calc(100vw-2rem)] rounded-xl bg-white border border-[#DCE7E8] shadow-lg p-3 z-40 flex flex-col gap-3"
         >
-          <button
-            type="button"
-            data-testid="camera-mode-template"
-            :aria-pressed="displayMode === 'template'"
-            :disabled="isCounting || isCanonBusy"
-            @click="setDisplayMode('template')"
-            class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22]"
-            :class="displayMode === 'template' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
-            title="Sesuaikan tampilan dan hasil potong kamera mengikuti rasio slot template aktif"
-          >
-            Ikuti Template
-          </button>
-          <button
-            type="button"
-            data-testid="camera-mode-default"
-            :aria-pressed="displayMode === 'default'"
-            :disabled="isCounting || isCanonBusy"
-            @click="setDisplayMode('default')"
-            class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22]"
-            :class="displayMode === 'default' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
-            title="Tampilan kamera lebar 16:9 bawaan"
-          >
-            Default
-          </button>
-        </div>
+          <div class="flex flex-col gap-1.5">
+            <span class="text-[11px] font-bold text-[#1C2B22]">Mode Pemotretan</span>
+            <div
+              role="group"
+              aria-label="Mode pemotretan"
+              class="grid grid-cols-2 p-0.5 rounded-lg bg-[#F5F6F8] border border-[#DCE7E8] gap-1"
+            >
+              <button
+                type="button"
+                :aria-pressed="captureMode === 'auto'"
+                :disabled="isSessionBusy"
+                @click="setCaptureMode('auto')"
+                class="px-2 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                :class="captureMode === 'auto' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+              >
+                Beruntun
+              </button>
+              <button
+                type="button"
+                :aria-pressed="captureMode === 'manual'"
+                :disabled="isSessionBusy"
+                @click="setCaptureMode('manual')"
+                class="px-2 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                :class="captureMode === 'manual' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+              >
+                Manual
+              </button>
+            </div>
+          </div>
 
-        <div class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#DCE7E8] shadow-2xs gap-1">
-          <button
-            type="button"
-            data-testid="camera-mirror-toggle"
-            :aria-pressed="isMirrored"
-            :disabled="isCounting || isCanonBusy"
-            @click="toggleMirror"
-            class="camera-timer-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22]"
-            :class="isMirrored ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
-            :title="isMirrored ? 'Tampilan dan hasil foto dibalik kiri-kanan (seperti cermin)' : 'Tampilan dan hasil foto asli tanpa dibalik kiri-kanan'"
-          >
-            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
-            </svg>
-            <span>Flip</span>
-          </button>
-        </div>
+          <div class="flex flex-col gap-1.5">
+            <span class="text-[11px] font-bold text-[#1C2B22]">Hitung Mundur</span>
+            <div class="grid grid-cols-3 p-0.5 rounded-lg bg-[#F5F6F8] border border-[#DCE7E8] gap-1">
+              <button
+                v-for="sec in [3, 5, 10]"
+                :key="sec"
+                type="button"
+                :disabled="isSessionBusy"
+                @click="timerDuration = sec"
+                class="px-2 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                :class="timerDuration === sec ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+              >
+                {{ sec }} detik
+              </button>
+            </div>
+          </div>
 
-        <div class="inline-flex items-center p-0.5 rounded-xl bg-white border border-[#DCE7E8] shadow-2xs gap-1">
-          <button v-for="sec in [3, 5, 10]" :key="sec" type="button" @click="timerDuration = sec"
-            class="camera-timer-btn px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer"
-            :class="timerDuration === sec ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'">
-            {{ sec }}s
-          </button>
+          <div class="flex items-center justify-between gap-2 pt-0.5 border-t border-[#DCE7E8]/70">
+            <div class="flex flex-col">
+              <span class="text-[11px] font-bold text-[#1C2B22]">Cermin (Flip)</span>
+              <span class="text-[10px] text-gray-500">Balik kiri-kanan tampilan</span>
+            </div>
+            <button
+              type="button"
+              data-testid="camera-mirror-toggle"
+              :aria-pressed="isMirrored"
+              :disabled="isSessionBusy"
+              @click="toggleMirror"
+              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22]"
+              :class="isMirrored ? 'bg-[#2F523E] text-white border-[#2F523E]' : 'bg-[#F5F6F8] text-[#486153] border-[#DCE7E8] hover:text-[#2F523E]'"
+            >
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+              </svg>
+              <span>{{ isMirrored ? 'Aktif' : 'Mati' }}</span>
+            </button>
+          </div>
+
+          <div v-if="canonConnected || cameraSource === 'canon'" class="flex flex-col gap-1.5 pt-2 border-t border-[#DCE7E8]/70">
+            <span class="text-[11px] font-bold text-[#1C2B22]">Sumber Kamera</span>
+            <div class="grid grid-cols-2 p-0.5 rounded-lg bg-[#F5F6F8] border border-[#DCE7E8] gap-1">
+              <button
+                type="button"
+                :disabled="isSessionBusy"
+                @click="selectCameraSource('webcam')"
+                class="px-2 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                :class="cameraSource === 'webcam' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+              >
+                Webcam
+              </button>
+              <button
+                type="button"
+                :disabled="isSessionBusy || !canonConnected"
+                @click="selectCameraSource('canon')"
+                class="px-2 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer disabled:opacity-50"
+                :class="cameraSource === 'canon' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+              >
+                Canon DSLR
+              </button>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-1.5 pt-2 border-t border-[#DCE7E8]/70">
+            <span class="text-[11px] font-bold text-[#1C2B22]">Bingkai Kamera</span>
+            <div
+              role="group"
+              aria-label="Mode tampilan kamera"
+              data-testid="camera-display-mode-toggle"
+              class="grid grid-cols-2 p-0.5 rounded-lg bg-[#F5F6F8] border border-[#DCE7E8] gap-1"
+            >
+              <button
+                type="button"
+                data-testid="camera-mode-template"
+                :aria-pressed="displayMode === 'template'"
+                :disabled="isSessionBusy"
+                @click="setDisplayMode('template')"
+                class="px-2 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22]"
+                :class="displayMode === 'template' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+              >
+                Ikuti Template
+              </button>
+              <button
+                type="button"
+                data-testid="camera-mode-default"
+                :aria-pressed="displayMode === 'default'"
+                :disabled="isSessionBusy"
+                @click="setDisplayMode('default')"
+                class="px-2 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1C2B22]"
+                :class="displayMode === 'default' ? 'bg-[#2F523E] text-white shadow-2xs' : 'text-[#486153] hover:text-[#2F523E]'"
+              >
+                Default 16:9
+              </button>
+            </div>
+            <p class="text-[10px] text-gray-500 leading-snug">
+              Ikuti Template menyesuaikan bingkai agar pas dengan lubang strip foto.
+            </p>
+          </div>
         </div>
       </div>
     </div>
@@ -117,12 +189,32 @@
       </button>
     </div>
 
-    <div class="camera-viewfinder-wrapper flex-1 min-h-[220px] lg:min-h-0 w-full flex items-center justify-center my-auto py-1">
+    <div
+      class="camera-viewfinder-wrapper flex-1 min-h-[220px] lg:min-h-0 w-full my-auto py-1"
+      :class="isRetakeCompareVisible ? 'is-retake-compare grid grid-cols-2 gap-2.5 sm:gap-4 items-center justify-items-center' : 'flex items-center justify-center'"
+    >
+      <div
+        v-if="isRetakeCompareVisible"
+        data-testid="camera-retake-old-box"
+        class="camera-viewfinder-box relative flex items-center justify-center rounded-2xl shadow-lg overflow-hidden bg-[#111A15] border border-[#DCE7E8]"
+      >
+        <img
+          :src="retakePhotoUrl"
+          :alt="`Foto Slot ${retakeIndex !== null ? retakeIndex + 1 : ''} Saat Ini`"
+          class="w-full h-full object-contain bg-[#111A15]"
+        />
+        <div class="absolute bottom-2.5 left-2.5 z-10 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/75 text-white text-[11px] font-semibold pointer-events-none">
+          <span class="text-[#F59E0B] font-bold">Slot {{ retakeIndex !== null ? retakeIndex + 1 : '' }}</span>
+          <span class="text-gray-200">• Foto Lama</span>
+        </div>
+      </div>
+
       <div
         data-testid="camera-viewfinder-box"
         :data-display-mode="displayMode"
-        class="camera-viewfinder-box relative flex items-center justify-center rounded-2xl shadow-xl transition-all duration-200 motion-reduce:transition-none mx-auto"
+        class="camera-viewfinder-box relative flex items-center justify-center rounded-2xl shadow-xl transition-all duration-200 motion-reduce:transition-none"
         :class="[
+          isRetakeCompareVisible ? '' : 'mx-auto',
           isCameraReady
             ? 'bg-black overflow-hidden border border-black/20'
             : 'bg-[#111A15] border border-[#2F523E]/30 overflow-y-auto no-scrollbar p-2 sm:p-3 lg:p-4'
@@ -152,36 +244,15 @@
         </div>
 
         <div
-          v-if="retakePhotoUrl && !isCounting"
-          class="absolute inset-0 w-full h-full z-10"
-        >
-          <img
-            :src="retakePhotoUrl"
-            alt="Foto Lama Slot"
-            class="w-full h-full object-cover"
-          />
-          <div class="absolute bottom-3 left-3 z-20 flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/75 backdrop-blur-md text-white text-xs font-semibold shadow-md pointer-events-none border border-white/10">
-            <span class="text-[#CD692C] font-bold">Slot {{ retakeIndex !== null ? retakeIndex + 1 : '' }}</span>
-            <span class="text-gray-300">• Foto Saat Ini</span>
-          </div>
-        </div>
-
-        <div
           v-show="isCameraReady"
-          class="camera-video-container transition-all duration-300"
-          :class="[
-            retakePhotoUrl && !isCounting
-              ? 'camera-retake-pip hidden lg:flex items-center justify-center lg:absolute lg:top-4 lg:right-4 lg:w-56 lg:h-auto lg:aspect-video lg:rounded-xl lg:overflow-hidden lg:border-2 lg:border-white lg:shadow-2xl lg:z-30 lg:bg-black'
-              : 'w-full h-full flex items-center justify-center'
-          ]"
+          class="camera-video-container w-full h-full flex items-center justify-center"
         >
-          <!-- Badge Kamera Live di pojok desktop PiP -->
           <span
-            v-if="retakePhotoUrl && !isCounting"
-            class="hidden lg:inline-flex absolute top-1.5 left-2 z-30 items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/70 backdrop-blur-xs text-white text-[9px] font-bold tracking-wider uppercase pointer-events-none"
+            v-if="isRetakeCompareVisible"
+            class="absolute top-2.5 left-2.5 z-20 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-black/75 text-white text-[10px] font-bold tracking-wide uppercase pointer-events-none"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>Live</span>
+            <span>Kamera Baru</span>
           </span>
 
           <img
@@ -196,6 +267,27 @@
           <video v-else ref="videoRef" autoplay playsinline muted
             class="w-full h-full object-cover transition-transform duration-200 motion-reduce:transition-none" :class="{ '-scale-x-100': isMirrored }"
             :style="{ filter: filterMap[selectedFilter] || 'none' }"></video>
+        </div>
+
+        <div
+          v-if="lastCapturedPreviewUrl"
+          class="absolute inset-0 z-25 bg-black flex items-center justify-center"
+        >
+          <img
+            :src="lastCapturedPreviewUrl"
+            alt="Hasil jepretan terbaru"
+            class="w-full h-full object-contain bg-black"
+          />
+          <div class="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-black/75 text-white text-xs font-semibold pointer-events-none">
+            {{ lastCapturedLabel }}
+          </div>
+        </div>
+
+        <div
+          v-else-if="isPreparingNextShot && isCameraReady"
+          class="absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-full bg-black/75 text-white text-xs font-semibold whitespace-nowrap pointer-events-none shadow-md"
+        >
+          Siap-siap Foto {{ Math.min(totalFoto + 1, maxPhotos) }} dari {{ maxPhotos }}...
         </div>
 
         <div v-if="isLoadingCamera && !isCameraReady && !cameraError"
@@ -294,14 +386,14 @@
           :class="isFlash ? 'opacity-95' : 'opacity-0'"></div>
 
         <div
-          v-if="isCameraReady && isTemplateCircleActive"
+          v-if="isCameraReady && isTemplateCircleActive && !lastCapturedPreviewUrl"
           data-testid="camera-circle-guide"
           class="absolute inset-0 pointer-events-none flex items-center justify-center p-2"
         >
           <span class="aspect-square max-h-full max-w-full h-full rounded-full border-2 border-dashed border-white/80"></span>
         </div>
         <div
-          v-else-if="isCameraReady"
+          v-else-if="isCameraReady && !lastCapturedPreviewUrl"
           class="absolute inset-3 pointer-events-none border border-white/20 rounded-xl flex flex-col justify-between p-2">
           <div class="flex justify-between">
             <span class="w-2.5 h-2.5 border-t-2 border-l-2 border-white/70"></span>
@@ -316,11 +408,17 @@
     </div>
 
     <div class="camera-slot-row flex flex-col gap-1.5 py-1.5 px-0.5 shrink-0 border-t border-[#DCE7E8]/70 mt-1">
-      <div class="camera-slot-info flex items-center justify-between text-[11px] font-semibold text-gray-600 px-1">
-        <span>
-          {{ retakeIndex !== null ? 'Sedang Foto Ulang:' : 'Slot Foto Booth:' }}
+      <div class="camera-slot-info flex items-center justify-between text-[11px] font-semibold text-gray-600 px-1 gap-2">
+        <span :class="retakeIndex !== null ? 'text-[#CD692C]' : ''">
+          {{
+            retakeIndex !== null
+              ? `Mengulang Slot ${retakeIndex + 1} (klik Batal atau tekan Ambil Ulang)`
+              : daftarFoto.length > 0
+                ? 'Slot Foto (klik foto untuk ulang):'
+                : 'Slot Foto Booth:'
+          }}
         </span>
-        <span class="text-[10px] text-gray-400">
+        <span class="text-[10px] text-gray-400 shrink-0">
           {{ daftarFoto.length }} / {{ maxPhotos }} Terisi
         </span>
       </div>
@@ -329,9 +427,9 @@
         class="camera-slot-grid grid gap-2 sm:gap-2.5 lg:gap-3 w-full"
         :style="{ gridTemplateColumns: `repeat(${maxPhotos || 4}, minmax(0, 1fr))` }">
         <button v-for="idx in maxPhotos" :key="idx" type="button"
-          :disabled="!daftarFoto[idx - 1] && daftarFoto.length !== idx - 1"
-          @click="daftarFoto[idx - 1] ? $emit('pilihSlot', idx - 1) : null"
-          class="camera-slot-btn relative h-16 sm:h-18 lg:h-22 xl:h-24 2xl:h-28 rounded-xl lg:rounded-2xl overflow-hidden border-2 transition-all flex flex-col items-center justify-center shadow-2xs group"
+          :disabled="isSessionBusy || (!daftarFoto[idx - 1] && daftarFoto.length !== idx - 1)"
+          @click="daftarFoto[idx - 1] && !isSessionBusy ? $emit('pilihSlot', idx - 1) : null"
+          class="camera-slot-btn relative h-16 sm:h-18 lg:h-22 xl:h-24 2xl:h-28 rounded-xl lg:rounded-2xl overflow-hidden border-2 transition-all flex flex-col items-center justify-center shadow-2xs group disabled:cursor-not-allowed"
           :class="[
             retakeIndex === idx - 1
               ? 'border-[#CD692C] ring-2 ring-[#CD692C] ring-offset-2 scale-102 shadow-md cursor-pointer bg-[#FAF0E8]'
@@ -339,16 +437,21 @@
                 ? 'border-[#DCE7E8] hover:border-[#2F523E] hover:scale-102 cursor-pointer bg-white'
                 : daftarFoto.length === idx - 1
                   ? 'border-[#2F523E] border-dashed bg-white/80 ring-2 ring-[#2F523E]/20'
-                  : 'border-[#DCE7E8] border-dashed bg-white/40 text-gray-400 cursor-not-allowed'
+                  : 'border-[#DCE7E8] border-dashed bg-white/40 text-gray-400'
           ]"
           :title="daftarFoto[idx - 1] ? 'Klik untuk foto ulang slot ke-' + idx : (daftarFoto.length === idx - 1 ? 'Slot yang akan diambil berikutnya' : 'Slot belum terisi')">
           <img v-if="daftarFoto[idx - 1]" :src="daftarFoto[idx - 1]" :alt="'Foto ' + idx"
             class="w-full h-full object-cover transition-transform group-hover:scale-105 duration-200" />
 
           <div v-if="retakeIndex === idx - 1"
-            class="camera-slot-retake absolute inset-0 bg-[#CD692C]/50 backdrop-blur-2xs flex flex-col items-center justify-center text-white font-bold">
+            class="camera-slot-retake absolute inset-0 bg-[#CD692C]/55 flex flex-col items-center justify-center text-white font-bold">
             <span class="text-sm sm:text-base font-black">↺</span>
-            <span class="text-[9px] tracking-tight uppercase">Ulang</span>
+            <span class="text-[9px] tracking-tight uppercase">Dipilih</span>
+          </div>
+
+          <div v-else-if="daftarFoto[idx - 1] && !isSessionBusy"
+            class="hidden sm:flex absolute inset-0 bg-black/35 opacity-0 group-hover:opacity-100 transition-opacity items-center justify-center text-white text-[10px] font-bold tracking-wide uppercase pointer-events-none">
+            Foto Ulang
           </div>
 
           <span v-if="daftarFoto[idx - 1] && retakeIndex !== idx - 1"
@@ -375,10 +478,10 @@
 
     <div class="camera-action-box flex flex-col gap-1.5 pt-1 shrink-0">
       <div v-if="retakeIndex !== null" class="flex items-center gap-2 w-full">
-        <button type="button" @click="startCapture" :disabled="!isCameraReady || isCounting || isCanonBusy || Boolean(cameraError)"
+        <button type="button" @click="startCapture" :disabled="!isCameraReady || isSessionBusy || Boolean(cameraError)"
           class="camera-capture-btn flex-1 py-2.5 md:py-3 px-4 rounded-xl font-bold text-xs md:text-sm text-white flex items-center justify-center gap-2 transition-all shadow-sm ring-2 ring-[#CD692C]/30 active:scale-98"
           :class="[
-            !isCameraReady || cameraError || isCanonBusy
+            !isCameraReady || cameraError || isSessionBusy
               ? 'bg-gray-400 cursor-not-allowed opacity-75'
               : 'bg-[#CD692C] hover:bg-[#B85820] cursor-pointer'
           ]">
@@ -390,17 +493,18 @@
           <span v-else-if="isLoadingCamera">Menyiapkan Kamera...</span>
           <span v-else-if="isCanonBusy">Memotret Canon DSLR...</span>
           <span v-else-if="isCounting">Menghitung Mundur ({{ countdown }}s)...</span>
+          <span v-else-if="lastCapturedPreviewUrl">Menyimpan Foto Ulang...</span>
           <span v-else>
-            <span class="btn-text-full">Ambil Ulang Foto</span>
+            <span class="btn-text-full">Ambil Ulang Slot {{ retakeIndex + 1 }}</span>
             <span class="btn-text-short hidden">Foto Ulang</span>
           </span>
-          <span v-if="!isCounting && !isCanonBusy && isCameraReady && !cameraError"
+          <span v-if="!isSessionBusy && isCameraReady && !cameraError"
             class="hidden sm:inline-block ml-1 px-1.5 py-0.5 rounded bg-white/20 text-white text-[10px] font-mono tracking-tight">
             Spasi
           </span>
         </button>
 
-        <button type="button" @click="$emit('cancelRetake')" :disabled="isCounting || isCanonBusy"
+        <button type="button" @click="batalRetake" :disabled="isCanonBusy"
           class="camera-cancel-retake-btn py-2.5 md:py-3 px-3.5 sm:px-4 rounded-xl font-bold text-xs md:text-sm text-[#486153] hover:text-[#1C2B22] bg-[#F4F8F8] hover:bg-[#E8F0EE] border border-[#DCE7E8] transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95 shrink-0 shadow-2xs disabled:opacity-50"
           title="Batalkan foto ulang slot ini">
           <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -411,33 +515,60 @@
         </button>
       </div>
 
+      <button
+        v-else-if="isAutoSequenceActive"
+        type="button"
+        :disabled="isCanonBusy"
+        @click="cancelCaptureSequence"
+        class="camera-capture-btn w-full py-2.5 md:py-3 px-4 rounded-xl font-bold text-xs md:text-sm text-white flex items-center justify-center gap-2 transition-all shadow-sm bg-[#1C2B22] hover:bg-red-700 cursor-pointer disabled:opacity-70"
+      >
+        <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
+        </svg>
+        <span v-if="isCanonBusy">Memotret Foto {{ totalFoto + 1 }}/{{ maxPhotos }} (Canon)...</span>
+        <span v-else-if="isCounting">Foto {{ totalFoto + 1 }}/{{ maxPhotos }} ({{ countdown }}s) • Hentikan</span>
+        <span v-else-if="lastCapturedPreviewUrl">Foto {{ totalFoto }}/{{ maxPhotos }} Tersimpan • Hentikan</span>
+        <span v-else>Siap Foto {{ totalFoto + 1 }}/{{ maxPhotos }} • Hentikan</span>
+      </button>
+
+      <button
+        v-else-if="totalFoto >= maxPhotos"
+        type="button"
+        @click="$emit('lanjutkan')"
+        class="camera-capture-btn w-full py-2.5 md:py-3 px-4 rounded-xl font-bold text-xs md:text-sm text-white flex items-center justify-center gap-2 transition-all shadow-sm bg-[#2F523E] hover:bg-[#233E2F] hover:shadow-md cursor-pointer active:scale-98"
+      >
+        <svg class="w-4 h-4 md:w-5 md:h-5 text-emerald-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+          <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
+        </svg>
+        <span class="btn-text-full">
+          {{ sudahLanjutkan ? 'Hasil Siap — Unduh, Cetak & QR' : 'Semua Foto Lengkap — Lanjutkan ke Hasil →' }}
+        </span>
+        <span class="btn-text-short hidden">
+          {{ sudahLanjutkan ? 'Lihat Hasil' : 'Lanjutkan →' }}
+        </span>
+      </button>
+
       <button v-else type="button" @click="startCapture"
-        :disabled="!isCameraReady || isCounting || isCanonBusy || totalFoto >= maxPhotos || Boolean(cameraError)"
+        :disabled="!isCameraReady || isSessionBusy || Boolean(cameraError)"
         class="camera-capture-btn w-full py-2.5 md:py-3 px-4 rounded-xl font-bold text-xs md:text-sm text-white flex items-center justify-center gap-2 transition-all shadow-sm active:scale-98"
         :class="[
           cameraError || !isCameraReady
             ? 'bg-gray-400 cursor-not-allowed opacity-75'
-            : totalFoto >= maxPhotos
-              ? 'bg-emerald-700 cursor-not-allowed opacity-90'
-              : isCounting || isCanonBusy
-                ? 'bg-[#1C2B22] cursor-wait opacity-90'
-                : 'bg-[#2F523E] hover:bg-[#233E2F] hover:shadow-md cursor-pointer'
+            : isSessionBusy
+              ? 'bg-[#1C2B22] cursor-wait opacity-90'
+              : 'bg-[#2F523E] hover:bg-[#233E2F] hover:shadow-md cursor-pointer'
         ]">
         <svg v-if="cameraError" class="w-4 h-4 md:w-5 md:h-5 text-gray-200" fill="none" viewBox="0 0 24 24"
           stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round"
             d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126ZM12 15.75h.007v.008H12v-.008Z" />
         </svg>
-        <svg v-else-if="totalFoto < maxPhotos && !isCounting && !isCanonBusy && isCameraReady" class="w-4 h-4 md:w-5 md:h-5" fill="none"
+        <svg v-else-if="!isSessionBusy && isCameraReady" class="w-4 h-4 md:w-5 md:h-5" fill="none"
           viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
           <path stroke-linecap="round" stroke-linejoin="round"
             d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
           <path stroke-linecap="round" stroke-linejoin="round"
             d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" />
-        </svg>
-        <svg v-else-if="totalFoto >= maxPhotos" class="w-4 h-4 md:w-5 md:h-5 text-emerald-300" fill="none"
-          viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
-          <path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5" />
         </svg>
 
         <span v-if="cameraError" class="truncate">
@@ -447,22 +578,27 @@
         <span v-else-if="isLoadingCamera">Menyiapkan Kamera...</span>
         <span v-else-if="isCanonBusy">Memotret Canon DSLR...</span>
         <span v-else-if="isCounting">Menghitung Mundur ({{ countdown }}s)...</span>
-        <span v-else-if="totalFoto < maxPhotos">
+        <span v-else-if="lastCapturedPreviewUrl">Foto Tersimpan...</span>
+        <span v-else-if="captureMode === 'auto'">
+          <span class="btn-text-full">
+            {{ totalFoto === 0 ? `Mulai Sesi Foto (${maxPhotos} Foto)` : `Lanjut Beruntun (Foto ${totalFoto + 1}/${maxPhotos})` }}
+          </span>
+          <span class="btn-text-short hidden">
+            {{ totalFoto === 0 ? `Mulai (${maxPhotos} Foto)` : `Lanjut (${totalFoto + 1}/${maxPhotos})` }}
+          </span>
+        </span>
+        <span v-else>
           <span class="btn-text-full">Ambil Foto (Foto {{ totalFoto + 1 }} dari {{ maxPhotos }})</span>
           <span class="btn-text-short hidden">Ambil Foto ({{ totalFoto + 1 }}/{{ maxPhotos }})</span>
         </span>
-        <span v-else>
-          <span class="btn-text-full">Semua Slot Foto Terisi ({{ maxPhotos }}/{{ maxPhotos }})</span>
-          <span class="btn-text-short hidden">Semua Terisi ({{ maxPhotos }}/{{ maxPhotos }})</span>
-        </span>
 
-        <span v-if="totalFoto < maxPhotos && !isCounting && !isCanonBusy && isCameraReady && !cameraError"
+        <span v-if="!isSessionBusy && isCameraReady && !cameraError"
           class="hidden sm:inline-block ml-1 px-1.5 py-0.5 rounded bg-white/20 text-white text-[10px] font-mono tracking-tight">
           Spasi
         </span>
       </button>
 
-      <div v-if="totalFoto > 0 && retakeIndex === null" class="camera-secondary-actions flex items-center justify-between gap-1 pt-0.5 text-xs">
+      <div v-if="totalFoto > 0 && retakeIndex === null && !isSessionBusy" class="camera-secondary-actions flex items-center justify-between gap-1 pt-0.5 text-xs">
         <button type="button" @click="$emit('retakeLast')"
           class="camera-btn-retake-last text-[#CD692C] font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer shrink-0">
           <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -483,7 +619,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue'
 import { useCanonBridge } from '@/utils/useCanonBridge.js'
 
 const props = defineProps({
@@ -514,6 +650,10 @@ const props = defineProps({
   activeTemplateSlot: {
     type: Object,
     default: null
+  },
+  sudahLanjutkan: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -523,12 +663,14 @@ const emit = defineEmits([
   'reset',
   'cancelRetake',
   'pilihSlot',
+  'lanjutkan',
   'cameraError',
   'cameraReady'
 ])
 
 const DISPLAY_MODE_STORAGE_KEY = 'prithalize_camera_display_mode'
 const MIRROR_MODE_STORAGE_KEY = 'prithalize_camera_mirror_mode'
+const CAPTURE_MODE_STORAGE_KEY = 'prithalize_camera_capture_mode'
 const DEFAULT_CAMERA_ASPECT = 16 / 9
 const MIN_SLOT_ASPECT = 0.45
 const MAX_SLOT_ASPECT = 2.4
@@ -551,7 +693,17 @@ const loadSavedMirrorMode = () => {
   }
 }
 
+const loadSavedCaptureMode = () => {
+  try {
+    const saved = localStorage.getItem(CAPTURE_MODE_STORAGE_KEY)
+    return saved === 'manual' ? 'manual' : 'auto'
+  } catch {
+    return 'auto'
+  }
+}
+
 const videoRef = ref(null)
+const settingsMenuRef = ref(null)
 const mediaStream = ref(null)
 const timerDuration = ref(3)
 const isCounting = ref(false)
@@ -560,6 +712,13 @@ const isFlash = ref(false)
 const isMirrored = ref(loadSavedMirrorMode())
 const selectedFilter = ref('normal')
 const displayMode = ref(loadSavedDisplayMode())
+const captureMode = ref(loadSavedCaptureMode())
+const showCameraSettings = ref(false)
+const isAutoSequenceActive = ref(false)
+const isPreparingNextShot = ref(false)
+const lastCapturedPreviewUrl = ref(null)
+const lastCapturedAspect = ref(null)
+const lastCapturedLabel = ref('')
 
 const toggleMirror = () => {
   isMirrored.value = !isMirrored.value
@@ -575,6 +734,16 @@ const setDisplayMode = (mode) => {
   displayMode.value = next
   try {
     localStorage.setItem(DISPLAY_MODE_STORAGE_KEY, next)
+  } catch {
+    // Ignore storage quota or private-mode failures.
+  }
+}
+
+const setCaptureMode = (mode) => {
+  const next = mode === 'manual' ? 'manual' : 'auto'
+  captureMode.value = next
+  try {
+    localStorage.setItem(CAPTURE_MODE_STORAGE_KEY, next)
   } catch {
     // Ignore storage quota or private-mode failures.
   }
@@ -631,8 +800,29 @@ const isCameraReady = computed(() =>
     : Boolean(mediaStream.value),
 )
 
-const viewfinderAspect = computed(() =>
-  isCameraReady.value ? activeTargetAspect.value : DEFAULT_CAMERA_ASPECT,
+const viewfinderAspect = computed(() => {
+  if (lastCapturedPreviewUrl.value && lastCapturedAspect.value) {
+    return lastCapturedAspect.value
+  }
+  return isCameraReady.value ? activeTargetAspect.value : DEFAULT_CAMERA_ASPECT
+})
+
+const isSessionBusy = computed(
+  () =>
+    isCounting.value ||
+    isCanonBusy.value ||
+    isAutoSequenceActive.value ||
+    isPreparingNextShot.value ||
+    Boolean(lastCapturedPreviewUrl.value),
+)
+
+const isRetakeCompareVisible = computed(
+  () =>
+    Boolean(props.retakePhotoUrl) &&
+    isCameraReady.value &&
+    !isCounting.value &&
+    !isCanonBusy.value &&
+    !lastCapturedPreviewUrl.value,
 )
 
 const filterOptions = [
@@ -651,10 +841,11 @@ const filterMap = {
   soft: 'contrast(95%) brightness(108%) saturate(115%)'
 }
 
-let countdownTimer = null
 let isUnmounted = false
 let cameraStartGen = 0
+let captureGen = 0
 const pendingTimers = new Set()
+const pendingWaitResolvers = new Set()
 const canvas = document.createElement('canvas')
 
 function scheduleTimer(fn, ms) {
@@ -671,6 +862,45 @@ function clearTimers() {
     clearTimeout(id)
   }
   pendingTimers.clear()
+}
+
+function waitStep(ms, gen) {
+  return new Promise((resolve) => {
+    if (isUnmounted || gen !== captureGen) {
+      resolve(false)
+      return
+    }
+    const finish = (ok) => {
+      pendingWaitResolvers.delete(cancelFn)
+      resolve(ok)
+    }
+    const cancelFn = () => finish(false)
+    pendingWaitResolvers.add(cancelFn)
+    scheduleTimer(() => {
+      finish(!isUnmounted && gen === captureGen)
+    }, ms)
+  })
+}
+
+const cancelCaptureSequence = () => {
+  captureGen += 1
+  clearTimers()
+  for (const cancelFn of Array.from(pendingWaitResolvers)) {
+    cancelFn()
+  }
+  isCounting.value = false
+  countdown.value = null
+  isFlash.value = false
+  isPreparingNextShot.value = false
+  isAutoSequenceActive.value = false
+  lastCapturedPreviewUrl.value = null
+  lastCapturedAspect.value = null
+  lastCapturedLabel.value = ''
+}
+
+const batalRetake = () => {
+  cancelCaptureSequence()
+  emit('cancelRetake')
 }
 
 function playBeep(isHigh = false) {
@@ -734,49 +964,109 @@ function playShutter() {
   }
 }
 
-const startCapture = () => {
-  if (!isCameraReady.value || cameraError.value || isCanonBusy.value) return
-  if ((props.totalFoto >= props.maxPhotos && props.retakeIndex === null) || isCounting.value) return
+const startCapture = async () => {
+  if (!isCameraReady.value || cameraError.value || isSessionBusy.value) return
+  const isRetake = props.retakeIndex !== null
+  if (props.totalFoto >= props.maxPhotos && !isRetake) return
 
-  if (timerDuration.value <= 0) {
-    triggerCapture()
-    return
-  }
+  showCameraSettings.value = false
+  const gen = ++captureGen
+  const runAutoLoop = !isRetake && captureMode.value === 'auto'
+  isAutoSequenceActive.value = runAutoLoop
 
-  isCounting.value = true
-  countdown.value = timerDuration.value
-  playBeep(false)
+  try {
+    while (!isUnmounted && gen === captureGen) {
+      const targetLabelNum = isRetake
+        ? props.retakeIndex + 1
+        : Math.min(props.totalFoto + 1, props.maxPhotos)
+      const shotAspect = activeTargetAspect.value
 
-  countdownTimer = setInterval(() => {
-    countdown.value--
-    if (countdown.value > 0) {
-      playBeep(false)
-    } else if (countdown.value === 0) {
-      clearInterval(countdownTimer)
-      countdownTimer = null
-      playBeep(true)
-      triggerCapture()
+      if (timerDuration.value > 0) {
+        isCounting.value = true
+        countdown.value = timerDuration.value
+        playBeep(false)
+
+        while (countdown.value > 1) {
+          const ok = await waitStep(1000, gen)
+          if (!ok) return
+          countdown.value -= 1
+          playBeep(false)
+        }
+
+        const finalTickOk = await waitStep(1000, gen)
+        if (!finalTickOk) return
+        countdown.value = 0
+        playBeep(true)
+      }
+
+      isCounting.value = false
+      countdown.value = null
+      lastCapturedAspect.value = shotAspect
+
+      let capturedUrl = null
+      if (cameraSource.value === 'canon') {
+        capturedUrl = await takeCanonSnapshot()
+      } else {
+        isFlash.value = true
+        playShutter()
+        capturedUrl = takeSnapshot()
+        await waitStep(240, gen)
+        isFlash.value = false
+      }
+
+      if (isUnmounted || gen !== captureGen) return
+
+      if (capturedUrl) {
+        lastCapturedPreviewUrl.value = capturedUrl
+        lastCapturedLabel.value = isRetake
+          ? `Slot ${targetLabelNum} diperbarui`
+          : `Foto ${targetLabelNum} dari ${props.maxPhotos} tersimpan`
+
+        await nextTick()
+        if (isUnmounted || gen !== captureGen) return
+
+        const previewMs = runAutoLoop ? 1100 : 850
+        const reviewOk = await waitStep(previewMs, gen)
+        lastCapturedPreviewUrl.value = null
+        lastCapturedAspect.value = null
+        lastCapturedLabel.value = ''
+        if (!reviewOk) return
+      } else {
+        lastCapturedAspect.value = null
+        await nextTick()
+        if (isUnmounted || gen !== captureGen) return
+      }
+
+      const shouldContinueAuto =
+        runAutoLoop &&
+        !isRetake &&
+        props.retakeIndex === null &&
+        props.totalFoto < props.maxPhotos &&
+        !cameraError.value &&
+        !snapshotError.value &&
+        isCameraReady.value
+
+      if (!shouldContinueAuto) {
+        break
+      }
+
+      isPreparingNextShot.value = true
+      const prepOk = await waitStep(850, gen)
+      isPreparingNextShot.value = false
+      if (!prepOk) return
     }
-  }, 1000)
-}
-
-const triggerCapture = async () => {
-  if (cameraSource.value === 'canon') {
-    isCounting.value = false
-    countdown.value = null
-    await takeCanonSnapshot()
-    return
+  } finally {
+    if (gen === captureGen) {
+      isCounting.value = false
+      countdown.value = null
+      isFlash.value = false
+      isPreparingNextShot.value = false
+      isAutoSequenceActive.value = false
+      lastCapturedPreviewUrl.value = null
+      lastCapturedAspect.value = null
+      lastCapturedLabel.value = ''
+    }
   }
-
-  isFlash.value = true
-  playShutter()
-  takeSnapshot()
-
-  scheduleTimer(() => {
-    isFlash.value = false
-    isCounting.value = false
-    countdown.value = null
-  }, 300)
 }
 
 const drawCenterCrop = (source, width, height, targetAspect, mirror) => {
@@ -871,15 +1161,16 @@ const takeCanonSnapshot = async () => {
       )
       const snapshotUrl = canvas.toDataURL('image/jpeg', 0.94)
       emit('capture', { url: snapshotUrl })
+      scheduleTimer(() => {
+        isFlash.value = false
+      }, 240)
+      return snapshotUrl
     } finally {
       decoded.cleanup()
     }
-    scheduleTimer(() => {
-      isFlash.value = false
-    }, 300)
   } catch (err) {
     isFlash.value = false
-    if (isUnmounted || err?.name === 'AbortError') return
+    if (isUnmounted || err?.name === 'AbortError') return null
     snapshotError.value =
       err?.message || 'Gagal memotret dengan kamera Canon. Coba lagi atau kembali ke webcam.'
     if (err?.status === 503 || err?.status === 0) {
@@ -894,6 +1185,7 @@ const takeCanonSnapshot = async () => {
       }
       emit('cameraError', cameraError.value)
     }
+    return null
   } finally {
     isProcessingCanon.value = false
   }
@@ -968,12 +1260,14 @@ const takeSnapshot = () => {
     emit('capture', {
       url: snapshotUrl
     })
+    return snapshotUrl
   } catch (err) {
     console.error('Gagal mengambil snapshot:', err)
     snapshotError.value = err.message || 'Terjadi kesalahan saat memotret'
     scheduleTimer(() => {
       snapshotError.value = null
     }, 4000)
+    return null
   }
 }
 
@@ -1181,22 +1475,33 @@ const retryCamera = async () => {
 
 const stopCamera = () => {
   cameraStartGen += 1
-  clearTimers()
-  if (countdownTimer) {
-    clearInterval(countdownTimer)
-    countdownTimer = null
-  }
+  cancelCaptureSequence()
   cameraSource.value = 'webcam'
   stopCameraTracks()
 }
 
 const onKeyDown = (e) => {
+  if (e.code === 'Escape') {
+    if (showCameraSettings.value) {
+      showCameraSettings.value = false
+      return
+    }
+    if (isSessionBusy.value && !isCanonBusy.value) {
+      e.preventDefault()
+      cancelCaptureSequence()
+    }
+    return
+  }
+
   if (e.code === 'Space' && !e.repeat) {
     const activeEl = document.activeElement
     if (activeEl && (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA')) {
       return
     }
-    if (!isCameraReady.value || cameraError.value || isCounting.value || isCanonBusy.value) {
+    if (!isCameraReady.value || cameraError.value || isSessionBusy.value) {
+      return
+    }
+    if (props.totalFoto >= props.maxPhotos && props.retakeIndex === null) {
       return
     }
     e.preventDefault()
@@ -1204,10 +1509,37 @@ const onKeyDown = (e) => {
   }
 }
 
+const onDocumentClick = (e) => {
+  if (
+    showCameraSettings.value &&
+    settingsMenuRef.value &&
+    !settingsMenuRef.value.contains(e.target)
+  ) {
+    showCameraSettings.value = false
+  }
+}
+
+watch(
+  () => props.daftarFoto.length,
+  (newLen, oldLen) => {
+    if (newLen === 0 && oldLen > 0) {
+      cancelCaptureSequence()
+    }
+  },
+)
+
+watch(
+  () => props.maxPhotos,
+  () => {
+    cancelCaptureSequence()
+  },
+)
+
 onMounted(() => {
   startCamera()
   probeStatus()
   window.addEventListener('keydown', onKeyDown)
+  document.addEventListener('click', onDocumentClick)
 })
 
 onUnmounted(() => {
@@ -1215,6 +1547,7 @@ onUnmounted(() => {
   abortRequests()
   stopCamera()
   window.removeEventListener('keydown', onKeyDown)
+  document.removeEventListener('click', onDocumentClick)
 })
 </script>
 
@@ -1288,46 +1621,9 @@ onUnmounted(() => {
   }
 }
 
-@media (max-width: 1023px) {
-  .camera-retake-pip {
-    position: static !important;
-    width: 100% !important;
-    height: 100% !important;
-    aspect-ratio: var(--camera-aspect, 1.777778) !important;
-    border: none !important;
-    border-radius: 0 !important;
-    box-shadow: none !important;
-  }
-  .camera-retake-pip video,
-  .camera-retake-pip img {
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover !important;
-    aspect-ratio: var(--camera-aspect, 1.777778) !important;
-  }
-}
-@media (min-width: 1024px) {
-  .camera-retake-pip {
-    position: absolute !important;
-    top: 1rem !important;
-    right: 1rem !important;
-    width: min(14rem, calc(8.5rem * var(--camera-aspect, 1.777778))) !important;
-    height: auto !important;
-    aspect-ratio: var(--camera-aspect, 1.777778) !important;
-    border-radius: 0.85rem !important;
-    border: 2.5px solid #ffffff !important;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4) !important;
-    overflow: hidden !important;
-    z-index: 25 !important;
-    background: #000000 !important;
-  }
-  .camera-retake-pip video,
-  .camera-retake-pip img {
-    width: 100% !important;
-    height: 100% !important;
-    object-fit: cover !important;
-    aspect-ratio: var(--camera-aspect, 1.777778) !important;
-  }
+.camera-viewfinder-wrapper.is-retake-compare .camera-viewfinder-box {
+  width: min(100%, calc(var(--vf-max-h) * var(--camera-aspect, 1.777778)));
+  max-height: var(--vf-max-h);
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
@@ -1402,6 +1698,20 @@ onUnmounted(() => {
     margin: 0 !important;
     transition: none !important;
     flex-shrink: 0 !important;
+  }
+  .camera-viewfinder-wrapper.is-retake-compare {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.4rem !important;
+    align-items: center !important;
+    justify-items: center !important;
+  }
+  .camera-viewfinder-wrapper.is-retake-compare .camera-viewfinder-box {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: var(--vh-camera) !important;
   }
   .camera-video-container {
     transition: none !important;

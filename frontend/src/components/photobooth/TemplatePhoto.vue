@@ -329,6 +329,7 @@ const emit = defineEmits([
   'reset',
   'pilihSlot',
   'slotsResolved',
+  'statusLanjutkan',
 ])
 
 const modalTemplate = ref(false)
@@ -392,6 +393,7 @@ let uploadGeneration = 0
 let sidikTerunggah = null
 let sidikSedangProses = null
 let sidikTerakhir = null
+let activeSlots = []
 let activeRenderPromise = null
 let renderTerakhirError = ''
 let copyResetTimer = null
@@ -563,6 +565,40 @@ const renderCanvas = async () => {
     })
     layer = new Konva.Layer()
     stage.add(layer)
+
+    const resolveSlotAtPointer = () => {
+      if (!stage || !skalaSekarang || !activeSlots.length) return -1
+      const pos = stage.getPointerPosition()
+      if (!pos) return -1
+      const lx = pos.x / skalaSekarang
+      const ly = pos.y / skalaSekarang
+      for (let i = 0; i < activeSlots.length; i++) {
+        const s = activeSlots[i]
+        if (
+          props.daftarFoto[i] &&
+          lx >= s.x &&
+          lx <= s.x + s.width &&
+          ly >= s.y &&
+          ly <= s.y + s.height
+        ) {
+          return i
+        }
+      }
+      return -1
+    }
+
+    stage.on('click tap', () => {
+      const idx = resolveSlotAtPointer()
+      if (idx >= 0) {
+        emit('pilihSlot', idx)
+      }
+    })
+
+    stage.on('mousemove', () => {
+      if (!stage) return
+      const idx = resolveSlotAtPointer()
+      stage.container().style.cursor = idx >= 0 ? 'pointer' : 'default'
+    })
   } else {
     stage.width(nativeWidth * scale)
     stage.height(nativeHeight * scale)
@@ -591,6 +627,7 @@ const renderCanvas = async () => {
     nativeWidth,
     nativeHeight,
   )
+  activeSlots = daftarSlot
   emit('slotsResolved', {
     templateId: currentTemplate.id,
     slots: daftarSlot,
@@ -1101,6 +1138,15 @@ watch(
   },
   { deep: true },
 )
+
+watch(sudahLanjutkan, (val) => {
+  emit('statusLanjutkan', val)
+})
+
+defineExpose({
+  lanjutkanKeHasil,
+  sudahLanjutkan,
+})
 
 let resizeTimer = null
 

@@ -69,18 +69,24 @@
             :retakeIndex="retakeIndex"
             :retakePhotoUrl="retakeIndex !== null ? daftarFoto[retakeIndex] : null"
             :activeTemplateSlot="activeTemplateSlot"
+            :sudahLanjutkan="sudahLanjutkan"
             @capture="tanganiFoto"
             @retakeLast="ulangFoto"
             @reset="resetFoto"
             @pilihSlot="pilihSlot"
             @cancelRetake="retakeIndex = null"
+            @lanjutkan="lanjutkanKeHasilDariKamera"
             @cameraError="tanganiErrorKamera"
             @cameraReady="tanganiKameraSiap"
           />
         </div>
 
-        <div class="photobooth-col-right lg:col-span-5 xl:col-span-4 2xl:col-span-4 min-h-0 lg:h-full lg:pl-6 xl:pl-10 border-t border-[#DCE7E8] pt-5 lg:pt-0 lg:border-t-0">
+        <div
+          ref="templateSectionRef"
+          class="photobooth-col-right lg:col-span-5 xl:col-span-4 2xl:col-span-4 min-h-0 lg:h-full lg:pl-6 xl:pl-10 border-t border-[#DCE7E8] pt-5 lg:pt-0 lg:border-t-0"
+        >
           <TemplatePhoto
+            ref="templatePhotoRef"
             :daftarFoto="daftarFoto"
             :daftarTemplate="daftarTemplate"
             :templateAktif="templateAktif"
@@ -92,6 +98,7 @@
             @reset="resetFoto"
             @pilihSlot="pilihSlot"
             @slotsResolved="tanganiSlotTerdeteksi"
+            @statusLanjutkan="sudahLanjutkan = $event"
           />
         </div>
       </div>
@@ -199,6 +206,9 @@ const resolvedSlotsMap = ref({ templateId: null, slots: [] })
 const retakeIndex = ref(null)
 const kameraError = ref(null)
 const kameraSiap = ref(false)
+const templateSectionRef = ref(null)
+const templatePhotoRef = ref(null)
+const sudahLanjutkan = ref(false)
 
 const activeTemplateSlot = computed(() => {
   const tmpl = templateAktif.value
@@ -304,7 +314,7 @@ onUnmounted(() => {
 const tanganiFoto = ({ url }) => {
   const max = templateAktif.value?.slot || 4
   if (retakeIndex.value !== null) {
-    daftarFoto.value[retakeIndex.value] = url
+    daftarFoto.value.splice(retakeIndex.value, 1, url)
     retakeIndex.value = null
   } else if (daftarFoto.value.length < max) {
     daftarFoto.value.push(url)
@@ -321,7 +331,16 @@ const ulangFoto = () => {
   if (retakeIndex.value !== null) {
     retakeIndex.value = null
   } else if (daftarFoto.value.length > 0) {
-    daftarFoto.value.pop()
+    retakeIndex.value = daftarFoto.value.length - 1
+  }
+}
+
+const lanjutkanKeHasilDariKamera = () => {
+  if (!sudahLanjutkan.value) {
+    templatePhotoRef.value?.lanjutkanKeHasil?.()
+  }
+  if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+    templateSectionRef.value?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
   }
 }
 
