@@ -45,7 +45,12 @@
           {{ message.text }}
         </div>
       </template>
-      <p v-if="statusMessage" class="text-center text-[10px] text-[#927A3D]">
+      <p
+        v-if="statusMessage"
+        class="text-center text-[10px]"
+        :class="statusIsError ? 'text-red-600' : 'text-[#486153]'"
+        role="status"
+      >
         {{ statusMessage }}
       </p>
     </div>
@@ -58,13 +63,14 @@
           v-model="draftMessage"
           type="text"
           autocomplete="off"
+          :disabled="isSending"
           placeholder="Tulis pertanyaan..."
-          class="h-11 min-w-0 flex-1 rounded-xl border border-[#E1E7E3] bg-[#F7F9F8] px-3 text-base text-[#526057] outline-none placeholder:text-[#98A29B] focus:border-[#73917D] sm:h-10 sm:text-xs"
+          class="h-11 min-w-0 flex-1 rounded-xl border border-[#E1E7E3] bg-[#F7F9F8] px-3 text-base text-[#526057] outline-none placeholder:text-[#98A29B] focus:border-[#73917D] disabled:opacity-60 sm:h-10 sm:text-xs"
         />
         <button
           type="submit"
-          :disabled="!draftMessage.trim()"
-          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2F523E] text-white transition hover:bg-[#244430] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:w-10"
+          :disabled="isSending || !draftMessage.trim()"
+          class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2F523E] text-white transition hover:bg-[#244430] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:w-10 cursor-pointer"
           aria-label="Kirim pesan"
         >
           <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
@@ -79,19 +85,36 @@
 
 <script setup>
 import { ref } from 'vue'
+import { sendAiChatPrompt } from '@/utils/aiApi.js'
 
 defineEmits(['close'])
 
 const draftMessage = ref('')
 const messages = ref([])
+const isSending = ref(false)
 const statusMessage = ref('')
+const statusIsError = ref(false)
 
-const sendMessage = () => {
+const sendMessage = async () => {
   const text = draftMessage.value.trim()
-  if (!text) return
+  if (!text || isSending.value) return
 
   messages.value.push({ type: 'user', text })
   draftMessage.value = ''
-  statusMessage.value = 'Pesan belum diproses AI. Sambungan API akan ditambahkan nanti.'
+  isSending.value = true
+  statusIsError.value = false
+  statusMessage.value = 'Mengirim pesan ke AI...'
+
+  try {
+    await sendAiChatPrompt(text)
+    // FR-015: Penampilan respon AI di jendela chat dilanjutkan oleh anggota tim lain.
+    statusMessage.value = 'Pesan berhasil dikirim ke AI.'
+  } catch (error) {
+    statusIsError.value = true
+    statusMessage.value =
+      error?.message || 'Gagal mengirim pesan ke AI. Silakan coba lagi.'
+  } finally {
+    isSending.value = false
+  }
 }
 </script>
