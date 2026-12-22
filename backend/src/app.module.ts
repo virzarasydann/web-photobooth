@@ -12,6 +12,7 @@ import { PackageModule } from './package/package.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
 import { MenusModule } from './menus/menus.module.js';
+import { AiModule } from './ai/ai.module.js';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
@@ -25,6 +26,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     AuthModule,
     TemplatesModule,
     MenusModule,
+    AiModule,
     Package,
   ],
   controllers: [AppController],
