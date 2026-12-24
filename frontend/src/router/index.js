@@ -18,6 +18,7 @@ import { authGuard } from './authGuard.js'
 // meta.guestOnly    → hanya untuk yang belum login (login/register)
 // meta.requiresAuth → wajib login, semua role boleh
 // meta.roles        → wajib login dan role harus ada di daftar ini
+// meta.bantuanPublik → tampilkan tombol Bantuan melayang (App.vue)
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -26,11 +27,13 @@ const router = createRouter({
       path: '/',
       name: 'landing',
       component: LandingLayout,
+      meta: { bantuanPublik: true },
     },
     {
       path: '/paket-view',
       name: 'paketview',
       component: () => import('../views/PaketView.vue'),
+      meta: { bantuanPublik: true },
     },
     {
       path: '/test',

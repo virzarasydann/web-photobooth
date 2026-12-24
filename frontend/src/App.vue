@@ -1,6 +1,8 @@
 <script setup>
-import { RouterView } from 'vue-router'
+import { RouterView, useRoute } from 'vue-router'
+import BantuanMelayang from '@/components/common/Bantuan/BantuanMelayang.vue'
 
+const route = useRoute()
 </script>
 
 <template>
@@ -24,6 +26,10 @@ import { RouterView } from 'vue-router'
   </header> -->
 
   <RouterView />
+
+  <!-- Ditaruh di luar RouterView supaya tidak ikut dibuat ulang
+       saat pindah halaman publik (isi chat tetap ada) -->
+  <BantuanMelayang v-if="route.meta.bantuanPublik" />
 </template>
 
 <!-- <style scoped>

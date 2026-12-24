@@ -105,5 +105,15 @@ defineProps({
     <template v-else-if="nama === 'centang'">
       <path d="m5 12 5 5 9-10" />
     </template>
+
+    <!-- chat (tombol Bantuan AI) -->
+    <template v-else-if="nama === 'chat'">
+      <path
+        d="M20.25 11.25c0 4.142-3.694 7.5-8.25 7.5a9.5 9.5 0 0 1-3.72-.748L3.75 19.5l1.498-3.745A7.067 7.067 0 0 1 3.75 11.25c0-4.142 3.694-7.5 8.25-7.5s8.25 3.358 8.25 7.5Z"
+      />
+      <path
+        d="M8.625 11.25h.008v.008h-.008v-.008Zm3.375 0h.008v.008H12v-.008Zm3.375 0h.008v.008h-.008v-.008Z"
+      />
+    </template>
   </svg>
 </template>
