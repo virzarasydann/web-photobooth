@@ -85,25 +85,40 @@
         :key="message.id"
       >
         <div
-          class="max-w-[90%] rounded-2xl px-3.5 py-3 text-xs leading-relaxed shadow-sm whitespace-pre-line break-words"
-          :class="bubbleClass(message.type)"
-          :role="
-            message.type === 'error' ? 'alert' : undefined
-          "
+          v-if="message.type === 'error'"
+          class="max-w-[90%] self-start rounded-2xl rounded-tl-md border px-3.5 py-3 text-xs leading-relaxed break-words shadow-sm"
+          :class="ALERT_STYLE[message.variant].bubble"
+          role="alert"
         >
-          {{ message.text }}
+          <p
+            class="flex items-center gap-1.5 font-semibold"
+          >
+            <IkonSvg
+              :nama="ALERT_STYLE[message.variant].ikon"
+              class="h-4 w-4 shrink-0"
+            />
+            {{ message.title }}
+          </p>
+          <p class="mt-1">{{ message.text }}</p>
 
           <button
-            v-if="
-              message.type === 'error' && message.prompt
-            "
+            v-if="message.canRetry && message.prompt"
             type="button"
-            :disabled="isSending"
+            :disabled="isSending || !isOnline"
             @click="retryMessage(message, index)"
-            class="mt-2 block rounded-lg border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-red-700 transition hover:bg-red-100 disabled:opacity-50 cursor-pointer"
+            class="mt-2 block cursor-pointer rounded-lg border bg-white px-2.5 py-1 text-[11px] font-semibold transition disabled:cursor-not-allowed disabled:opacity-50"
+            :class="ALERT_STYLE[message.variant].tombol"
           >
             Coba lagi
           </button>
+        </div>
+
+        <div
+          v-else
+          class="max-w-[90%] rounded-2xl px-3.5 py-3 text-xs leading-relaxed shadow-sm whitespace-pre-line break-words"
+          :class="bubbleClass(message.type)"
+        >
+          {{ message.text }}
         </div>
       </template>
 
@@ -131,6 +146,16 @@
         </span>
       </div>
     </div>
+
+    <p
+      v-if="!isOnline"
+      role="status"
+      class="flex shrink-0 items-center gap-2 border-t border-slate-200 bg-slate-100 px-3 py-2 text-[11px] font-medium text-slate-700"
+    >
+      <IkonSvg nama="offline" class="h-4 w-4 shrink-0" />
+      Kamu sedang offline. Pesan bisa dikirim lagi setelah
+      internet tersambung.
+    </p>
 
     <!-- Tamu (belum login): chat AI khusus pengguna
          terautentikasi (FR-013/014), jadi diajak login dulu -->
@@ -187,7 +212,9 @@
         />
         <button
           type="submit"
-          :disabled="isSending || !draftMessage.trim()"
+          :disabled="
+            isSending || !isOnline || !draftMessage.trim()
+          "
           class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2F523E] text-white transition hover:bg-[#244430] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10 sm:w-10 cursor-pointer"
           aria-label="Kirim pesan"
         >
@@ -220,15 +247,38 @@
 import { nextTick, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import AppButton from '@/components/common/button/AppButton.vue'
+import IkonSvg from '@/components/common/IkonSvg.vue'
 import { sendAiChatPrompt } from '@/utils/aiApi.js'
 import { isLoggedIn } from '@/utils/authToken.js'
+import { getChatErrorInfo } from '@/utils/aiChatError.js'
+import { useOnlineStatus } from '@/utils/useOnlineStatus.js'
 
-// Tombol Esc menutup chat (lihat @keydown.esc di <section>)
 defineEmits(['close'])
 
 const route = useRoute()
-// Dicek saat widget dibuka. Di halaman role selalu true,
-// di halaman publik bisa false (tamu)
+const { isOnline } = useOnlineStatus()
+
+// Warna dan ikon alert per jenis error (dari getChatErrorInfo)
+const ALERT_STYLE = {
+  error: {
+    bubble: 'border-red-200 bg-red-50 text-red-700',
+    tombol: 'border-red-300 text-red-700 hover:bg-red-100',
+    ikon: 'galat',
+  },
+  peringatan: {
+    bubble: 'border-amber-200 bg-amber-50 text-amber-800',
+    tombol:
+      'border-amber-300 text-amber-800 hover:bg-amber-100',
+    ikon: 'peringatan',
+  },
+  offline: {
+    bubble: 'border-slate-200 bg-slate-100 text-slate-700',
+    tombol:
+      'border-slate-300 text-slate-700 hover:bg-slate-200',
+    ikon: 'offline',
+  },
+}
+
 const sudahLogin = isLoggedIn()
 
 const draftMessage = ref('')
@@ -238,9 +288,6 @@ const chatBody = ref(null)
 const messageInput = ref(null)
 const loginLink = ref(null)
 
-// Saat chat dibuka, fokus langsung di kolom pertanyaan
-// (atau tombol Masuk untuk tamu), jadi pengguna bisa
-// langsung mengetik atau menekan Esc
 onMounted(() => {
   if (sudahLogin) {
     messageInput.value?.focus()
@@ -251,13 +298,9 @@ onMounted(() => {
 
 const EMPTY_REPLY_TEXT =
   'Maaf, AI belum memberikan jawaban. Coba ulangi pertanyaanmu.'
-const DEFAULT_ERROR_TEXT =
-  'Gagal mendapatkan balasan dari AI. Silakan coba lagi.'
-// Sama dengan batas MaxLength di ChatAiDto (backend)
-const MAX_PROMPT_LENGTH = 2000
 
-// id unik tiap pesan, dipakai sebagai :key supaya
-// daftar tetap benar saat pesan error dihapus (retry)
+const MAX_PROMPT_LENGTH = 1000
+
 let nextMessageId = 0
 function addMessage(message) {
   messages.value.push({ id: nextMessageId++, ...message })
@@ -266,9 +309,6 @@ function addMessage(message) {
 function bubbleClass(type) {
   if (type === 'user') {
     return 'self-end rounded-tr-md bg-[#2F523E] text-white'
-  }
-  if (type === 'error') {
-    return 'self-start rounded-tl-md border border-red-200 bg-red-50 text-red-700'
   }
   return 'self-start rounded-tl-md border border-[#E5EAE7] bg-white text-[#435148]'
 }
@@ -292,9 +332,11 @@ async function askAi(text) {
       text: reply || EMPTY_REPLY_TEXT,
     })
   } catch (error) {
+    // Isi alert disesuaikan penyebabnya: offline, server mati,
+    // kuota/token AI habis, terlalu banyak pertanyaan, dll.
     addMessage({
       type: 'error',
-      text: error?.message || DEFAULT_ERROR_TEXT,
+      ...getChatErrorInfo(error, isOnline.value),
       prompt: text,
     })
   } finally {
@@ -305,7 +347,7 @@ async function askAi(text) {
 
 function sendMessage() {
   const text = draftMessage.value.trim()
-  if (!text || isSending.value) return
+  if (!text || isSending.value || !isOnline.value) return
 
   addMessage({ type: 'user', text })
   draftMessage.value = ''
@@ -313,7 +355,7 @@ function sendMessage() {
 }
 
 function retryMessage(message, index) {
-  if (isSending.value) return
+  if (isSending.value || !isOnline.value) return
   messages.value.splice(index, 1)
   askAi(message.prompt)
 }

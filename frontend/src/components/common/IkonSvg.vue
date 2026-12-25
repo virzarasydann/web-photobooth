@@ -106,6 +106,33 @@ defineProps({
       <path d="m5 12 5 5 9-10" />
     </template>
 
+    <!-- peringatan (segitiga tanda seru) -->
+    <template v-else-if="nama === 'peringatan'">
+      <path
+        d="M10.3 4.3 2.6 17.6A2 2 0 0 0 4.3 20.6h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0Z"
+      />
+      <path d="M12 9.5v4" />
+      <path d="M12 17h.01" />
+    </template>
+
+    <!-- galat (lingkaran tanda seru) -->
+    <template v-else-if="nama === 'galat'">
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7.5v5" />
+      <path d="M12 16.5h.01" />
+    </template>
+
+    <!-- offline (wifi dicoret) -->
+    <template v-else-if="nama === 'offline'">
+      <path d="M3 3l18 18" />
+      <path d="M8.5 16.4a5 5 0 0 1 7 0" />
+      <path d="M5 12.9a10 10 0 0 1 5.2-2.8" />
+      <path d="M19 12.9a10 10 0 0 0-2.1-1.6" />
+      <path d="M2 9.3a15 15 0 0 1 4.2-2.6" />
+      <path d="M22 9.3A15 15 0 0 0 11 5.5" />
+      <path d="M12 20h.01" />
+    </template>
+
     <!-- chat (tombol Bantuan AI) -->
     <template v-else-if="nama === 'chat'">
       <path

@@ -1,5 +1,6 @@
 import { Test, type TestingModule } from '@nestjs/testing';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { ThrottlerGuard } from '@nestjs/throttler';
 import { AiController } from './ai.controller.js';
 import { AiService } from './ai.service.js';
 
@@ -19,7 +20,11 @@ describe('AiController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AiController],
       providers: [{ provide: AiService, useValue: aiServiceMock }],
-    }).compile();
+    })
+      // rate limit diuji terpisah, di sini cukup alur controller
+      .overrideGuard(ThrottlerGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get<AiController>(AiController);
   });
