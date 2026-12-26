@@ -19,10 +19,12 @@ const STATUS_MESSAGES = {
 const NETWORK_ERROR_MESSAGE =
   'Tidak dapat terhubung ke server. Periksa koneksi lalu coba lagi.'
 
+// code: kode error opsional dari backend (misalnya "AI_QUOTA_EXCEEDED")
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, code = null) {
     super(message)
     this.status = status
+    this.code = code
   }
 }
 
@@ -55,7 +57,9 @@ export async function apiRequest(
   const options = {
     method,
     headers: {
-      ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(isFormData
+        ? {}
+        : { 'Content-Type': 'application/json' }),
       ...headers,
     },
   }
@@ -87,6 +91,7 @@ export async function apiRequest(
     throw new ApiError(
       getErrorMessage(data, response.status),
       response.status,
+      data?.code ?? null,
     )
   }
 
