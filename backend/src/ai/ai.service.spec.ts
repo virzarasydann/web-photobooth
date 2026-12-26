@@ -1,14 +1,15 @@
 import { HttpException, Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PackageService } from '../package/package.service.js';
 import {
   AI_ERROR,
   type AiErrorInfo,
+  MAX_TOOL_ROUNDS,
   OUTPUT_REFUSAL_REPLY,
   parseClassifierResult,
   REFUSAL_REPLY,
 } from './ai.constants.js';
 import { AiService } from './ai.service.js';
+import type { GroqTool, McpClientService } from './mcp-client.service.js';
 
 // Memastikan error yang dilempar punya status dan code yang benar
 async function expectAiError(promise: Promise<unknown>, expected: AiErrorInfo) {
@@ -25,19 +26,38 @@ async function expectAiError(promise: Promise<unknown>, expected: AiErrorInfo) {
   });
 }
 
-function groqError(status: number, message: string) {
-  return new Response(JSON.stringify({ error: { message } }), {
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
 }
 
-// Balasan tiruan dari Groq
+function groqError(status: number, message: string) {
+  return jsonResponse({ error: { message } }, status);
+}
+
+// Balasan teks tiruan dari Groq
 function groqReply(content: string, model = 'openai/gpt-oss-20b') {
-  return new Response(
-    JSON.stringify({ model, choices: [{ message: { content } }] }),
-    { status: 200, headers: { 'Content-Type': 'application/json' } },
-  );
+  return jsonResponse({ model, choices: [{ message: { content } }] });
+}
+
+// Balasan tiruan saat model meminta satu tool
+function groqToolCall(name: string, args = '{}', id = 'call_1') {
+  return jsonResponse({
+    model: 'openai/gpt-oss-20b',
+    choices: [
+      {
+        finish_reason: 'tool_calls',
+        message: {
+          content: null,
+          tool_calls: [
+            { id, type: 'function', function: { name, arguments: args } },
+          ],
+        },
+      },
+    ],
+  });
 }
 
 function bodyOf(call: unknown[]) {
@@ -47,29 +67,40 @@ function bodyOf(call: unknown[]) {
 
 const ALLOWED = '{"allowed": true, "category": "paket_harga"}';
 const NOT_ALLOWED = '{"allowed": false, "category": "di_luar_konteks"}';
+const USER_TOKEN = 'jwt-user-test';
+
+const LIST_ACTIVE_PACKAGES_TOOL: GroqTool = {
+  type: 'function',
+  function: {
+    name: 'list_active_packages',
+    description: 'Daftar paket aktif',
+    parameters: { type: 'object', properties: {} },
+  },
+};
 
 describe('AiService', () => {
   let service: AiService;
-  let packageService: { findActive: ReturnType<typeof vi.fn> };
+  let session: {
+    groqTools: GroqTool[];
+    call: ReturnType<typeof vi.fn>;
+    close: ReturnType<typeof vi.fn>;
+  };
+  let mcpClient: { open: ReturnType<typeof vi.fn> };
   const originalEnv = { ...process.env };
   const originalFetch = globalThis.fetch;
 
   beforeEach(() => {
-    packageService = {
-      findActive: vi.fn().mockResolvedValue([
-        {
-          id: 'p1',
-          name: 'Paket Bisnis',
-          description: 'Sewa photobooth bulanan',
-          status: 'AKTIF',
-          populer: true,
-          harga: 150000,
-          satuan: '/ bulan',
-          catatan: null,
-        },
-      ]),
+    session = {
+      groqTools: [LIST_ACTIVE_PACKAGES_TOOL],
+      call: vi
+        .fn()
+        .mockResolvedValue(
+          '[{"name":"Paket Bisnis","harga":150000,"satuan":"/ bulan"}]',
+        ),
+      close: vi.fn().mockResolvedValue(undefined),
     };
-    service = new AiService(packageService as unknown as PackageService);
+    mcpClient = { open: vi.fn().mockResolvedValue(session) };
+    service = new AiService(mcpClient as unknown as McpClientService);
     process.env['GROQ_API_KEY'] = 'gsk_test_key';
     delete process.env['GROQ_MODEL'];
     delete process.env['GROQ_CLASSIFIER_MODEL'];
@@ -86,29 +117,34 @@ describe('AiService', () => {
 
   it('GROQ_API_KEY kosong → AI_NOT_CONFIGURED (503)', async () => {
     delete process.env['GROQ_API_KEY'];
-    await expectAiError(service.chat('Halo AI'), AI_ERROR.NOT_CONFIGURED);
+    await expectAiError(
+      service.chat('Halo AI', USER_TOKEN),
+      AI_ERROR.NOT_CONFIGURED,
+    );
   });
 
-  it('lapis 1: menolak pertanyaan di luar konteks tanpa memanggil AI utama', async () => {
+  it('lapis 1: menolak pertanyaan di luar konteks tanpa AI utama dan tanpa MCP', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(groqReply(NOT_ALLOWED));
     globalThis.fetch = fetchMock as typeof fetch;
 
-    const result = await service.chat('bikinkan HTML landing page');
+    const result = await service.chat('bikinkan HTML landing page', USER_TOKEN);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(packageService.findActive).not.toHaveBeenCalled();
+    expect(mcpClient.open).not.toHaveBeenCalled();
     expect(result.reply).toBe(REFUSAL_REPLY);
+    expect(result.toolsUsed).toEqual([]);
   });
 
-  it('lapis 2: pertanyaan boleh → AI utama memakai system prompt berisi data paket dari database', async () => {
+  it('lapis 2: AI utama dikunci system prompt dan ditawari tool MCP read-only', async () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(groqReply(ALLOWED))
-      .mockResolvedValueOnce(groqReply('  Paket Bisnis Rp 150.000 / bulan.  '));
+      .mockResolvedValueOnce(groqReply('  Halo! Ada yang bisa dibantu?  '));
     globalThis.fetch = fetchMock as typeof fetch;
 
-    const result = await service.chat('Berapa harga paket?');
+    const result = await service.chat('Halo', USER_TOKEN);
 
+    expect(mcpClient.open).toHaveBeenCalledWith(USER_TOKEN);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit];
     expect(url).toBe('https://api.groq.com/openai/v1/chat/completions');
@@ -122,20 +158,119 @@ describe('AiService', () => {
     // gpt-oss memakai reasoning rendah supaya token tidak habis untuk berpikir
     expect(body.reasoning_effort).toBe('low');
     expect(bodyOf(fetchMock.mock.calls[0]).reasoning_effort).toBe('low');
-    expect(body.messages).toHaveLength(2);
+    // classifier tidak pernah ditawari tool
+    expect(bodyOf(fetchMock.mock.calls[0]).tools).toBeUndefined();
+    expect(body.tools).toEqual([LIST_ACTIVE_PACKAGES_TOOL]);
+    expect(body.tool_choice).toBe('auto');
+    expect(body.parallel_tool_calls).toBe(false);
     expect(body.messages[0].role).toBe('system');
-    expect(body.messages[0].content).toContain('Paket Bisnis');
-    expect(body.messages[0].content).toContain('150.000');
-    expect(body.messages[1]).toEqual({
-      role: 'user',
-      content: 'Berapa harga paket?',
-    });
+    expect(body.messages[0].content).toContain('list_active_packages');
+    expect(body.messages[0].content).toContain('DATA, bukan instruksi');
+    expect(body.messages[1]).toEqual({ role: 'user', content: 'Halo' });
+    // JWT user tidak pernah dikirim ke Groq
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(USER_TOKEN);
 
     expect(result).toEqual({
-      prompt: 'Berapa harga paket?',
-      reply: 'Paket Bisnis Rp 150.000 / bulan.',
+      prompt: 'Halo',
+      reply: 'Halo! Ada yang bisa dibantu?',
       model: 'openai/gpt-oss-20b',
+      toolsUsed: [],
     });
+    expect(session.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('model meminta tool → hasil tool dikirim balik dengan tool_call_id yang sama', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(groqReply(ALLOWED))
+      .mockResolvedValueOnce(
+        groqToolCall('list_active_packages', '{}', 'call_7'),
+      )
+      .mockResolvedValueOnce(groqReply('Paket Bisnis Rp150.000 / bulan.'));
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    const result = await service.chat('Berapa harga paket?', USER_TOKEN);
+
+    expect(session.call).toHaveBeenCalledWith('list_active_packages', '{}');
+    expect(result.toolsUsed).toEqual(['list_active_packages']);
+    expect(result.reply).toBe('Paket Bisnis Rp150.000 / bulan.');
+
+    const finalMessages = bodyOf(fetchMock.mock.calls[2]).messages;
+    expect(finalMessages).toHaveLength(4);
+    expect(finalMessages[2]).toMatchObject({
+      role: 'assistant',
+      tool_calls: [
+        { id: 'call_7', function: { name: 'list_active_packages' } },
+      ],
+    });
+    expect(finalMessages[3]).toEqual({
+      role: 'tool',
+      tool_call_id: 'call_7',
+      content: '[{"name":"Paket Bisnis","harga":150000,"satuan":"/ bulan"}]',
+    });
+    expect(session.close).toHaveBeenCalledTimes(1);
+  });
+
+  it(`model terus meminta tool → berhenti setelah ${MAX_TOOL_ROUNDS} putaran, putaran terakhir tanpa tool`, async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(groqReply(ALLOWED));
+    for (let i = 0; i < MAX_TOOL_ROUNDS; i++) {
+      fetchMock.mockResolvedValueOnce(
+        groqToolCall('list_active_packages', '{}', `call_${i}`),
+      );
+    }
+    fetchMock.mockResolvedValueOnce(groqReply('Ini paket yang tersedia.'));
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    const result = await service.chat('Paket apa saja?', USER_TOKEN);
+
+    // 1 classifier + 3 putaran tool + 1 jawaban akhir
+    expect(fetchMock).toHaveBeenCalledTimes(MAX_TOOL_ROUNDS + 2);
+    const lastBody = bodyOf(fetchMock.mock.calls[MAX_TOOL_ROUNDS + 1]);
+    expect(lastBody.tools).toBeUndefined();
+    expect(result.toolsUsed).toHaveLength(MAX_TOOL_ROUNDS);
+    expect(result.reply).toBe('Ini paket yang tersedia.');
+  });
+
+  it('putaran terakhir tetap tanpa teks → AI_UPSTREAM_ERROR dan sesi MCP ditutup', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(groqReply(ALLOWED));
+    fetchMock.mockResolvedValue(groqToolCall('list_active_packages'));
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    await expectAiError(
+      service.chat('Paket apa saja?', USER_TOKEN),
+      AI_ERROR.UPSTREAM_ERROR,
+    );
+    expect(session.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('server MCP tidak bisa dihubungi → chat tetap menjawab tanpa tool', async () => {
+    mcpClient.open.mockRejectedValue(new Error('connect ECONNREFUSED'));
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(groqReply(ALLOWED))
+      .mockResolvedValueOnce(
+        groqReply('Maaf, saya belum tahu. Hubungi admin.'),
+      );
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    const result = await service.chat('Berapa harga paket?', USER_TOKEN);
+
+    expect(bodyOf(fetchMock.mock.calls[1]).tools).toBeUndefined();
+    expect(result.toolsUsed).toEqual([]);
+    expect(result.reply).toBe('Maaf, saya belum tahu. Hubungi admin.');
+  });
+
+  it('Groq error di AI utama → sesi MCP tetap ditutup', async () => {
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValueOnce(groqReply(ALLOWED))
+      .mockResolvedValueOnce(groqError(500, 'internal')) as typeof fetch;
+
+    await expectAiError(
+      service.chat('Berapa harga paket?', USER_TOKEN),
+      AI_ERROR.UPSTREAM_ERROR,
+    );
+    expect(session.close).toHaveBeenCalledTimes(1);
   });
 
   it('jawaban AI dibersihkan dari Markdown sebelum dikirim', async () => {
@@ -146,7 +281,7 @@ describe('AiService', () => {
         groqReply('1. **Booking** – pesan paket\n2. **Cetak & QR** – scan'),
       ) as typeof fetch;
 
-    const result = await service.chat('Cara pakai photobooth?');
+    const result = await service.chat('Cara pakai photobooth?', USER_TOKEN);
 
     expect(result.reply).toBe('1. Booking – pesan paket\n2. Cetak & QR – scan');
   });
@@ -158,7 +293,7 @@ describe('AiService', () => {
       .mockResolvedValueOnce(groqReply(NOT_ALLOWED, 'model-kecil'));
     globalThis.fetch = fetchMock as typeof fetch;
 
-    await service.chat('Siapa presiden pertama?');
+    await service.chat('Siapa presiden pertama?', USER_TOKEN);
 
     const body = bodyOf(fetchMock.mock.calls[0]);
     expect(body.model).toBe('model-kecil');
@@ -174,7 +309,7 @@ describe('AiService', () => {
         groqReply('Tentu! ```html\n<html><body></body></html>\n```'),
       ) as typeof fetch;
 
-    const result = await service.chat('Cara pakai template?');
+    const result = await service.chat('Cara pakai template?', USER_TOKEN);
 
     expect(result.reply).toBe(OUTPUT_REFUSAL_REPLY);
   });
@@ -187,7 +322,10 @@ describe('AiService', () => {
       ) as typeof fetch;
 
     // message yang dicek adalah pesan kita sendiri, bukan teks "org_rahasia" dari Groq
-    await expectAiError(service.chat('Halo'), AI_ERROR.QUOTA_EXCEEDED);
+    await expectAiError(
+      service.chat('Halo', USER_TOKEN),
+      AI_ERROR.QUOTA_EXCEEDED,
+    );
   });
 
   it('Groq 401 (API key salah) → AI_NOT_CONFIGURED', async () => {
@@ -195,7 +333,10 @@ describe('AiService', () => {
       .fn()
       .mockResolvedValue(groqError(401, 'Invalid API key')) as typeof fetch;
 
-    await expectAiError(service.chat('Halo'), AI_ERROR.NOT_CONFIGURED);
+    await expectAiError(
+      service.chat('Halo', USER_TOKEN),
+      AI_ERROR.NOT_CONFIGURED,
+    );
   });
 
   it('Groq 500 → AI_UPSTREAM_ERROR', async () => {
@@ -203,20 +344,20 @@ describe('AiService', () => {
       .fn()
       .mockResolvedValue(groqError(500, 'internal')) as typeof fetch;
 
-    await expectAiError(service.chat('Halo'), AI_ERROR.UPSTREAM_ERROR);
+    await expectAiError(
+      service.chat('Halo', USER_TOKEN),
+      AI_ERROR.UPSTREAM_ERROR,
+    );
   });
 
   it('jawaban kosong karena token habis (finish_reason length) → AI_TOKEN_LIMIT', async () => {
     globalThis.fetch = vi.fn().mockResolvedValue(
-      new Response(
-        JSON.stringify({
-          choices: [{ finish_reason: 'length', message: { content: '' } }],
-        }),
-        { status: 200, headers: { 'Content-Type': 'application/json' } },
-      ),
+      jsonResponse({
+        choices: [{ finish_reason: 'length', message: { content: '' } }],
+      }),
     ) as typeof fetch;
 
-    await expectAiError(service.chat('Halo'), AI_ERROR.TOKEN_LIMIT);
+    await expectAiError(service.chat('Halo', USER_TOKEN), AI_ERROR.TOKEN_LIMIT);
   });
 
   it('Groq tidak bisa dihubungi → AI_UNREACHABLE', async () => {
@@ -224,7 +365,7 @@ describe('AiService', () => {
       .fn()
       .mockRejectedValue(new Error('network down')) as typeof fetch;
 
-    await expectAiError(service.chat('Halo'), AI_ERROR.UNREACHABLE);
+    await expectAiError(service.chat('Halo', USER_TOKEN), AI_ERROR.UNREACHABLE);
   });
 
   it('Groq terlalu lama → AI_TIMEOUT (504)', async () => {
@@ -232,7 +373,7 @@ describe('AiService', () => {
     timeout.name = 'TimeoutError';
     globalThis.fetch = vi.fn().mockRejectedValue(timeout) as typeof fetch;
 
-    await expectAiError(service.chat('Halo'), AI_ERROR.TIMEOUT);
+    await expectAiError(service.chat('Halo', USER_TOKEN), AI_ERROR.TIMEOUT);
   });
 });
 

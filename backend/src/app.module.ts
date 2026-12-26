@@ -13,6 +13,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { TemplatesModule } from './templates/templates.module.js';
 import { MenusModule } from './menus/menus.module.js';
 import { AiModule } from './ai/ai.module.js';
+import { McpServerModule } from './mcp/mcp-server.module.js';
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
 
 @Module({
@@ -27,6 +28,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     TemplatesModule,
     MenusModule,
     AiModule,
+    McpServerModule,
     Package,
   ],
   controllers: [AppController],
