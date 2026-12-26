@@ -14,6 +14,7 @@ describe('AiController', () => {
         prompt: 'Halo AI',
         reply: 'Halo juga!',
         model: 'openai/gpt-oss-20b',
+        toolsUsed: [],
       }),
     };
 
@@ -29,14 +30,24 @@ describe('AiController', () => {
     controller = module.get<AiController>(AiController);
   });
 
-  it('forwards prompt to AiService.chat', async () => {
-    const result = await controller.chat({ prompt: 'Halo AI' });
+  it('meneruskan prompt dan token user (tanpa awalan Bearer) ke AiService.chat', async () => {
+    const result = await controller.chat(
+      { prompt: 'Halo AI' },
+      'Bearer token-user',
+    );
 
-    expect(aiServiceMock.chat).toHaveBeenCalledWith('Halo AI');
+    expect(aiServiceMock.chat).toHaveBeenCalledWith('Halo AI', 'token-user');
     expect(result).toEqual({
       prompt: 'Halo AI',
       reply: 'Halo juga!',
       model: 'openai/gpt-oss-20b',
+      toolsUsed: [],
     });
+  });
+
+  it('tanpa header Authorization token dikirim kosong', async () => {
+    await controller.chat({ prompt: 'Halo AI' });
+
+    expect(aiServiceMock.chat).toHaveBeenCalledWith('Halo AI', '');
   });
 });

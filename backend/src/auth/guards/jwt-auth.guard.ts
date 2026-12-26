@@ -19,6 +19,13 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
   }
 
   canActivate(context: ExecutionContext) {
+    // Pemanggilan tool MCP (tipe 'mcp') tidak dicek ulang di sini: request
+    // POST /mcp sudah lewat guard ini di tingkat HTTP, dan hak akses tool
+    // dicek McpToolAccessGuard. Endpoint REST tetap bertipe 'http'.
+    if (context.getType<string>() === 'mcp') {
+      return true;
+    }
+
     const isPublic = this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [
       context.getHandler(),
       context.getClass(),
