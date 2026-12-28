@@ -1,0 +1,1201 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "extension.pgcrypto",
+    "label": "Create extension \"pgcrypto\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "dependency",
+        "name": "pgcrypto"
+      }
+    },
+    "precheck": [
+      {
+        "description": "verify extension \"pgcrypto\" is not installed",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "pgcrypto"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "extension \"pgcrypto\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create extension \"pgcrypto\"",
+        "sql": "CREATE EXTENSION IF NOT EXISTS \"pgcrypto\" WITH SCHEMA \"public\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "confirm extension \"pgcrypto\" is installed",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "pgcrypto"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "extension \"pgcrypto\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "createNativeEnumType.status_data",
+    "label": "Create enum type \"status_data\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "status_data"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"status_data\"",
+        "sql": "CREATE TYPE \"public\".\"status_data\" AS ENUM ('AKTIF', 'NON_AKTIF')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.status_enum",
+    "label": "Create enum type \"status_enum\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "status_enum"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"status_enum\"",
+        "sql": "CREATE TYPE \"public\".\"status_enum\" AS ENUM ('Aktif', 'Tidak Aktif')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.galleries",
+    "label": "Create table \"galleries\"",
+    "summary": "Creates table \"galleries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "galleries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"galleries\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"galleries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"galleries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"galleries\"",
+        "sql": "CREATE TABLE \"public\".\"galleries\" (\n  \"created_at\" timestamp(6) DEFAULT (now()),\n  \"height\" int4,\n  \"id\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  \"id_templates\" uuid,\n  \"id_users\" uuid,\n  \"path\" text,\n  \"share_expires_at\" timestamp(6),\n  \"share_token_hash\" character varying(64),\n  \"updated_at\" timestamp(6) DEFAULT (now()),\n  \"width\" int4,\n  CONSTRAINT \"galleries_pkey\" PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"galleries\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"galleries\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"galleries\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.histories_log_ai",
+    "label": "Create table \"histories_log_ai\"",
+    "summary": "Creates table \"histories_log_ai\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "histories_log_ai"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"histories_log_ai\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"histories_log_ai\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"histories_log_ai\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"histories_log_ai\"",
+        "sql": "CREATE TABLE \"public\".\"histories_log_ai\" (\n  \"created_at\" timestamptz(6) DEFAULT (now()) NOT NULL,\n  \"id\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  \"prompt\" text NOT NULL,\n  \"responses\" text,\n  \"user_id\" uuid NOT NULL,\n  CONSTRAINT \"histories_log_ai_pkey\" PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"histories_log_ai\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"histories_log_ai\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"histories_log_ai\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.menus",
+    "label": "Create table \"menus\"",
+    "summary": "Creates table \"menus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "menus"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"menus\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"menus\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"menus\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"menus\"",
+        "sql": "CREATE TABLE \"public\".\"menus\" (\n  \"active_paths\" jsonb DEFAULT '[]'::jsonb NOT NULL,\n  \"badge_text\" character varying(20),\n  \"badge_variant\" character varying(20),\n  \"code\" character varying(50) NOT NULL,\n  \"created_at\" timestamp(6) DEFAULT (now()) NOT NULL,\n  \"icon\" character varying(50) NOT NULL,\n  \"id\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  \"is_active\" bool DEFAULT true NOT NULL,\n  \"label\" character varying(50) NOT NULL,\n  \"path\" character varying(100) NOT NULL,\n  \"section\" character varying(20) NOT NULL,\n  \"sort_order\" int4 DEFAULT 0 NOT NULL,\n  \"updated_at\" timestamp(6) DEFAULT (now()) NOT NULL,\n  CONSTRAINT \"menus_pkey\" PRIMARY KEY (\"id\"),\n  CONSTRAINT \"menus_active_paths_check\" CHECK ((jsonb_typeof(active_paths) = 'array'::text)),\n  CONSTRAINT \"menus_path_check\" CHECK (((path)::text ~~ '/%'::text)),\n  CONSTRAINT \"menus_section_check\" CHECK (((section)::text = ANY ((ARRAY['utama'::character varying, 'admin'::character varying, 'superadmin'::character varying])::text[])))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"menus\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"menus\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"menus\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.package",
+    "label": "Create table \"package\"",
+    "summary": "Creates table \"package\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "package"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"package\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"package\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"package\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"package\"",
+        "sql": "CREATE TABLE \"public\".\"package\" (\n  \"catatan\" text,\n  \"description\" text,\n  \"harga\" int4 NOT NULL,\n  \"id\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  \"name\" character varying(100) NOT NULL,\n  \"populer\" bool DEFAULT false NOT NULL,\n  \"satuan\" character varying(50),\n  \"status\" \"status_data\" DEFAULT 'AKTIF'::\"status_data\" NOT NULL,\n  CONSTRAINT \"package_pkey\" PRIMARY KEY (\"id\"),\n  CONSTRAINT \"package_harga_check\" CHECK ((harga >= 0))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"package\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"package\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"package\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.playing_with_neon",
+    "label": "Create table \"playing_with_neon\"",
+    "summary": "Creates table \"playing_with_neon\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "playing_with_neon"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"playing_with_neon\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"playing_with_neon\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"playing_with_neon\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"playing_with_neon\"",
+        "sql": "CREATE TABLE \"public\".\"playing_with_neon\" (\n  \"id\" SERIAL NOT NULL,\n  \"name\" text NOT NULL,\n  \"value\" float4,\n  CONSTRAINT \"playing_with_neon_pkey\" PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"playing_with_neon\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"playing_with_neon\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"playing_with_neon\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.role_menus",
+    "label": "Create table \"role_menus\"",
+    "summary": "Creates table \"role_menus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "role_menus"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"role_menus\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"role_menus\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"role_menus\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"role_menus\"",
+        "sql": "CREATE TABLE \"public\".\"role_menus\" (\n  \"id_menu\" uuid NOT NULL,\n  \"id_role\" uuid NOT NULL,\n  CONSTRAINT \"role_menus_pkey\" PRIMARY KEY (\"id_role\", \"id_menu\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"role_menus\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"role_menus\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"role_menus\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.roles",
+    "label": "Create table \"roles\"",
+    "summary": "Creates table \"roles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "roles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"roles\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"roles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"roles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"roles\"",
+        "sql": "CREATE TABLE \"public\".\"roles\" (\n  \"created_at\" timestamp(6) DEFAULT (now()),\n  \"id\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  \"name\" character varying(20),\n  \"status\" \"status_enum\",\n  \"updated_at\" timestamp(6) DEFAULT (now()),\n  CONSTRAINT \"roles_pkey\" PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"roles\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"roles\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"roles\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.templates",
+    "label": "Create table \"templates\"",
+    "summary": "Creates table \"templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"templates\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"templates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"templates\"",
+        "sql": "CREATE TABLE \"public\".\"templates\" (\n  \"access_level\" character varying(20) DEFAULT 'user' NOT NULL,\n  \"background_url\" text,\n  \"created_at\" timestamp(6) DEFAULT (now()),\n  \"description\" text,\n  \"id\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  \"is_overlay\" bool DEFAULT false NOT NULL,\n  \"name\" character varying(20),\n  \"owner_id\" uuid,\n  \"slot\" int4,\n  \"slot_configs\" json,\n  \"status\" character varying(20) DEFAULT 'draft' NOT NULL,\n  \"updated_at\" timestamp(6) DEFAULT (now()),\n  CONSTRAINT \"templates_pkey\" PRIMARY KEY (\"id\"),\n  CONSTRAINT \"templates_access_user_check\" CHECK (((access_level)::text = ANY ((ARRAY['guest'::character varying, 'user'::character varying])::text[]))),\n  CONSTRAINT \"templates_status_check\" CHECK (((status)::text = ANY ((ARRAY['draft'::character varying, 'published'::character varying, 'disabled'::character varying])::text[])))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"templates\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"templates\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"templates\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.users",
+    "label": "Create table \"users\"",
+    "summary": "Creates table \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"users\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"users\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"users\"",
+        "sql": "CREATE TABLE \"public\".\"users\" (\n  \"created_at\" timestamp(6) DEFAULT (now()),\n  \"email\" text,\n  \"id\" uuid DEFAULT (gen_random_uuid()) NOT NULL,\n  \"id_role\" uuid,\n  \"is_active\" bool,\n  \"name\" character varying(20),\n  \"password\" text,\n  \"updated_at\" timestamp(6) DEFAULT (now()),\n  CONSTRAINT \"users_pkey\" PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"users\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"users\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"users\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.menus.menus_code_key",
+    "label": "Add unique constraint on \"menus\" (code)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "menus_code_key",
+        "table": "menus"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"menus_code_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "menus_code_key",
+          "public",
+          "\"public\".\"menus\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"menus_code_key\" on \"menus\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"menus_code_key\"",
+        "sql": "ALTER TABLE \"public\".\"menus\" ADD CONSTRAINT \"menus_code_key\" UNIQUE (\"code\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"menus_code_key\" exists on (code)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "menus_code_key",
+          "public",
+          "\"public\".\"menus\"",
+          "u",
+          "[\"code\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.galleries.galleries_share_token_hash_idx",
+    "label": "Create index \"galleries_share_token_hash_idx\" on \"galleries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "galleries_share_token_hash_idx",
+        "table": "galleries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"galleries_share_token_hash_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"galleries_share_token_hash_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"galleries_share_token_hash_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"galleries_share_token_hash_idx\"",
+        "sql": "CREATE UNIQUE INDEX \"galleries_share_token_hash_idx\" ON \"public\".\"galleries\" (\"share_token_hash\") WHERE ((share_token_hash IS NOT NULL))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"galleries_share_token_hash_idx\" exists on \"galleries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NOT NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"galleries_share_token_hash_idx\"",
+          "i",
+          "I",
+          "\"public\".\"galleries\"",
+          "btree",
+          "[\"share_token_hash\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.histories_log_ai.idx_histories_log_ai_user_id",
+    "label": "Create index \"idx_histories_log_ai_user_id\" on \"histories_log_ai\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "idx_histories_log_ai_user_id",
+        "table": "histories_log_ai"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"idx_histories_log_ai_user_id\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_histories_log_ai_user_id\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"idx_histories_log_ai_user_id\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"idx_histories_log_ai_user_id\"",
+        "sql": "CREATE INDEX \"idx_histories_log_ai_user_id\" ON \"public\".\"histories_log_ai\" (\"user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"idx_histories_log_ai_user_id\" exists on \"histories_log_ai\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"idx_histories_log_ai_user_id\"",
+          "i",
+          "I",
+          "\"public\".\"histories_log_ai\"",
+          "btree",
+          "[\"user_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.role_menus.role_menus_id_menu_idx",
+    "label": "Create index \"role_menus_id_menu_idx\" on \"role_menus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "role_menus_id_menu_idx",
+        "table": "role_menus"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"role_menus_id_menu_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"role_menus_id_menu_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"role_menus_id_menu_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"role_menus_id_menu_idx\"",
+        "sql": "CREATE INDEX \"role_menus_id_menu_idx\" ON \"public\".\"role_menus\" (\"id_menu\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"role_menus_id_menu_idx\" exists on \"role_menus\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"role_menus_id_menu_idx\"",
+          "i",
+          "I",
+          "\"public\".\"role_menus\"",
+          "btree",
+          "[\"id_menu\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.templates.templates_owner_id_idx",
+    "label": "Create index \"templates_owner_id_idx\" on \"templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "templates_owner_id_idx",
+        "table": "templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"templates_owner_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"templates_owner_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"templates_owner_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"templates_owner_id_idx\"",
+        "sql": "CREATE INDEX \"templates_owner_id_idx\" ON \"public\".\"templates\" (\"owner_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"templates_owner_id_idx\" exists on \"templates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"templates_owner_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"templates\"",
+          "btree",
+          "[\"owner_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.templates.templates_status_access_user_idx",
+    "label": "Create index \"templates_status_access_user_idx\" on \"templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "templates_status_access_user_idx",
+        "table": "templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"templates_status_access_user_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"templates_status_access_user_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"templates_status_access_user_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"templates_status_access_user_idx\"",
+        "sql": "CREATE INDEX \"templates_status_access_user_idx\" ON \"public\".\"templates\" (\"status\", \"access_level\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"templates_status_access_user_idx\" exists on \"templates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"templates_status_access_user_idx\"",
+          "i",
+          "I",
+          "\"public\".\"templates\"",
+          "btree",
+          "[\"status\",\"access_level\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.galleries.galleries_id_templates_fkey",
+    "label": "Add foreign key \"galleries_id_templates_fkey\" on \"galleries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "galleries_id_templates_fkey",
+        "table": "galleries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"galleries_id_templates_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "galleries_id_templates_fkey",
+          "public",
+          "\"public\".\"galleries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"galleries_id_templates_fkey\" on \"galleries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"galleries_id_templates_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"galleries\"\nADD CONSTRAINT \"galleries_id_templates_fkey\"\nFOREIGN KEY (\"id_templates\")\nREFERENCES \"public\".\"templates\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"galleries_id_templates_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "galleries_id_templates_fkey",
+          "public",
+          "\"public\".\"galleries\"",
+          "f",
+          "[\"id_templates\"]",
+          "\"public\".\"templates\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.galleries.galleries_id_users_fkey",
+    "label": "Add foreign key \"galleries_id_users_fkey\" on \"galleries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "galleries_id_users_fkey",
+        "table": "galleries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"galleries_id_users_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "galleries_id_users_fkey",
+          "public",
+          "\"public\".\"galleries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"galleries_id_users_fkey\" on \"galleries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"galleries_id_users_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"galleries\"\nADD CONSTRAINT \"galleries_id_users_fkey\"\nFOREIGN KEY (\"id_users\")\nREFERENCES \"public\".\"users\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"galleries_id_users_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "galleries_id_users_fkey",
+          "public",
+          "\"public\".\"galleries\"",
+          "f",
+          "[\"id_users\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.histories_log_ai.histories_log_ai_user_id_fkey",
+    "label": "Add foreign key \"histories_log_ai_user_id_fkey\" on \"histories_log_ai\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "histories_log_ai_user_id_fkey",
+        "table": "histories_log_ai"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"histories_log_ai_user_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "histories_log_ai_user_id_fkey",
+          "public",
+          "\"public\".\"histories_log_ai\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"histories_log_ai_user_id_fkey\" on \"histories_log_ai\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"histories_log_ai_user_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"histories_log_ai\"\nADD CONSTRAINT \"histories_log_ai_user_id_fkey\"\nFOREIGN KEY (\"user_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"histories_log_ai_user_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "histories_log_ai_user_id_fkey",
+          "public",
+          "\"public\".\"histories_log_ai\"",
+          "f",
+          "[\"user_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.role_menus.role_menus_id_menu_fkey",
+    "label": "Add foreign key \"role_menus_id_menu_fkey\" on \"role_menus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "role_menus_id_menu_fkey",
+        "table": "role_menus"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"role_menus_id_menu_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "role_menus_id_menu_fkey",
+          "public",
+          "\"public\".\"role_menus\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"role_menus_id_menu_fkey\" on \"role_menus\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"role_menus_id_menu_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"role_menus\"\nADD CONSTRAINT \"role_menus_id_menu_fkey\"\nFOREIGN KEY (\"id_menu\")\nREFERENCES \"public\".\"menus\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"role_menus_id_menu_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "role_menus_id_menu_fkey",
+          "public",
+          "\"public\".\"role_menus\"",
+          "f",
+          "[\"id_menu\"]",
+          "\"public\".\"menus\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.role_menus.role_menus_id_role_fkey",
+    "label": "Add foreign key \"role_menus_id_role_fkey\" on \"role_menus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "role_menus_id_role_fkey",
+        "table": "role_menus"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"role_menus_id_role_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "role_menus_id_role_fkey",
+          "public",
+          "\"public\".\"role_menus\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"role_menus_id_role_fkey\" on \"role_menus\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"role_menus_id_role_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"role_menus\"\nADD CONSTRAINT \"role_menus_id_role_fkey\"\nFOREIGN KEY (\"id_role\")\nREFERENCES \"public\".\"roles\" (\"id\")\nON DELETE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"role_menus_id_role_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "role_menus_id_role_fkey",
+          "public",
+          "\"public\".\"role_menus\"",
+          "f",
+          "[\"id_role\"]",
+          "\"public\".\"roles\"",
+          "[\"id\"]",
+          "c",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.templates.templates_owner_id_fk",
+    "label": "Add foreign key \"templates_owner_id_fk\" on \"templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "templates_owner_id_fk",
+        "table": "templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"templates_owner_id_fk\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "templates_owner_id_fk",
+          "public",
+          "\"public\".\"templates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"templates_owner_id_fk\" on \"templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"templates_owner_id_fk\"",
+        "sql": "ALTER TABLE \"public\".\"templates\"\nADD CONSTRAINT \"templates_owner_id_fk\"\nFOREIGN KEY (\"owner_id\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE SET NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"templates_owner_id_fk\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "templates_owner_id_fk",
+          "public",
+          "\"public\".\"templates\"",
+          "f",
+          "[\"owner_id\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "n",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.users.users_id_role_fkey",
+    "label": "Add foreign key \"users_id_role_fkey\" on \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "users_id_role_fkey",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"users_id_role_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "users_id_role_fkey",
+          "public",
+          "\"public\".\"users\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"users_id_role_fkey\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"users_id_role_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"users\"\nADD CONSTRAINT \"users_id_role_fkey\"\nFOREIGN KEY (\"id_role\")\nREFERENCES \"public\".\"roles\" (\"id\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"users_id_role_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "users_id_role_fkey",
+          "public",
+          "\"public\".\"users\"",
+          "f",
+          "[\"id_role\"]",
+          "\"public\".\"roles\"",
+          "[\"id\"]",
+          "a",
+          "a"
+        ]
+      }
+    ]
+  }
+]

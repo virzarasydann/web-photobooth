@@ -84,19 +84,27 @@ function removeLocalTemplateFile(backgroundUrl?: string | null) {
 export class TemplatesService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
+  // Template yang sudah di-soft delete (isDeleted = true) tidak pernah ditampilkan.
   async findPublic(user?: AuthUser): Promise<TemplateRecord[]> {
     if (!user) {
       return this.prisma.db.orm.public.Templates.where((t) =>
-        and(t.status.eq('published'), t.accessLevel.eq('guest')),
+        and(
+          t.status.eq('published'),
+          t.accessLevel.eq('guest'),
+          t.isDeleted.eq(false),
+        ),
       )
         .orderBy((t) => t.createdAt.asc())
         .all();
     }
 
     return this.prisma.db.orm.public.Templates.where((t) =>
-      or(
-        t.status.eq('published'),
-        and(t.ownerId.eq(user.id), t.status.eq('draft')),
+      and(
+        t.isDeleted.eq(false),
+        or(
+          t.status.eq('published'),
+          and(t.ownerId.eq(user.id), t.status.eq('draft')),
+        ),
       ),
     )
       .orderBy((t) => t.createdAt.asc())
@@ -104,25 +112,26 @@ export class TemplatesService {
   }
 
   async findOneVisible(id: string, user?: AuthUser): Promise<TemplateRecord> {
-    const template = await this.prisma.db.orm.public.Templates.whereUnique({
-      id,
-    }).first();
-    if (!template || !this.canView(template, user)) {
+    const template = await this.findExistingById(id);
+    if (!this.canView(template, user)) {
       throw new NotFoundException(`Template ${id} tidak ditemukan`);
     }
     return template;
   }
 
   async findMine(user: AuthUser): Promise<TemplateRecord[]> {
-    return this.prisma.db.orm.public.Templates.where({ ownerId: user.id })
+    return this.prisma.db.orm.public.Templates.where({
+      ownerId: user.id,
+      isDeleted: false,
+    })
       .orderBy((t) => t.createdAt.desc())
       .all();
   }
 
   async findManage(): Promise<TemplateRecord[]> {
-    return this.prisma.db.orm.public.Templates.orderBy((t) =>
-      t.createdAt.desc(),
-    ).all();
+    return this.prisma.db.orm.public.Templates.where({ isDeleted: false })
+      .orderBy((t) => t.createdAt.desc())
+      .all();
   }
 
   async create(
@@ -168,12 +177,7 @@ export class TemplatesService {
     user: AuthUser,
     uploadedBackgroundUrl?: string,
   ): Promise<TemplateRecord> {
-    const existing = await this.prisma.db.orm.public.Templates.whereUnique({
-      id,
-    }).first();
-    if (!existing) {
-      throw new NotFoundException(`Template ${id} tidak ditemukan`);
-    }
+    const existing = await this.findExistingById(id);
 
     const isSuperAdmin = user.role === ROLE.SUPER_ADMIN;
     if (!isSuperAdmin && existing.ownerId !== user.id) {
@@ -250,36 +254,49 @@ export class TemplatesService {
   }
 
   async remove(id: string, user: AuthUser): Promise<{ message: string }> {
-    const existing = await this.prisma.db.orm.public.Templates.whereUnique({
-      id,
-    }).first();
-    if (!existing) {
-      throw new NotFoundException(`Template ${id} tidak ditemukan`);
-    }
+    const existing = await this.findExistingById(id);
 
     const isSuperAdmin = user.role === ROLE.SUPER_ADMIN;
-    if (!isSuperAdmin) {
-      if (existing.ownerId !== user.id) {
-        throw new ForbiddenException(
-          'Anda hanya boleh menghapus template milik Anda sendiri',
-        );
-      }
-      if (existing.status !== 'draft') {
-        throw new ForbiddenException(
-          'Admin hanya boleh menghapus template yang masih berstatus draft',
-        );
-      }
+    if (!isSuperAdmin && existing.ownerId !== user.id) {
+      throw new ForbiddenException(
+        'Anda hanya boleh menghapus template milik Anda sendiri',
+      );
     }
 
+    // Hanya template draft yang boleh dihapus, untuk semua role.
+    // Template published/disabled disembunyikan dengan mengubah status ke disabled.
+    if (existing.status !== 'draft') {
+      throw new ForbiddenException(
+        isSuperAdmin
+          ? 'Template yang sudah dipublish atau dinonaktifkan tidak bisa dihapus. Ubah statusnya menjadi disabled untuk menyembunyikannya.'
+          : 'Admin hanya boleh menghapus template yang masih berstatus draft',
+      );
+    }
+
+    // Soft delete: baris tidak dihapus dari database, hanya ditandai terhapus.
+    // Foto galeri yang memakai template ini tetap aman (relasi foreign key tidak putus),
+    // jadi file background juga dibiarkan.
+    const now = new Date();
     const deleted = await this.prisma.db.orm.public.Templates.where({
       id,
-    }).delete();
+    }).update({ isDeleted: true, deletedAt: now, updatedAt: now });
     if (!deleted) {
       throw new NotFoundException(`Template ${id} tidak ditemukan`);
     }
 
-    removeLocalTemplateFile(existing.backgroundUrl);
     return { message: `Template ${id} berhasil dihapus` };
+  }
+
+  // Ambil template berdasarkan id. Template yang tidak ada atau sudah
+  // di-soft delete dianggap tidak ditemukan (404).
+  private async findExistingById(id: string): Promise<TemplateRecord> {
+    const template = await this.prisma.db.orm.public.Templates.whereUnique({
+      id,
+    }).first();
+    if (!template || template.isDeleted) {
+      throw new NotFoundException(`Template ${id} tidak ditemukan`);
+    }
+    return template;
   }
 
   private canView(template: TemplateRecord, user?: AuthUser): boolean {
