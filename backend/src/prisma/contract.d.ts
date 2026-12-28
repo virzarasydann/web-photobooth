@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'e565d67e9a2ccf5e87afc4ad350f07a91f21001f9a73e1dc3d0c75dfc98a25c8'>;
+  StorageHashBase<'01b75273b5212c34b59bcccd5bee26781796484c8ff6ef4c4199e0a26ae0f310'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -342,10 +342,12 @@ export type StorageColumnInputTypes = ColumnTypesFromStorage<
 export namespace Models {
   export type public_Galleries = {
     createdAt: FieldOutputTypes['public']['Galleries']['createdAt'];
+    deletedAt: FieldOutputTypes['public']['Galleries']['deletedAt'];
     height: FieldOutputTypes['public']['Galleries']['height'];
     id: FieldOutputTypes['public']['Galleries']['id'];
     idTemplates: FieldOutputTypes['public']['Galleries']['idTemplates'];
     idUsers: FieldOutputTypes['public']['Galleries']['idUsers'];
+    isDeleted: FieldOutputTypes['public']['Galleries']['isDeleted'];
     path: FieldOutputTypes['public']['Galleries']['path'];
     shareExpiresAt: FieldOutputTypes['public']['Galleries']['shareExpiresAt'];
     shareTokenHash: FieldOutputTypes['public']['Galleries']['shareTokenHash'];
@@ -491,6 +493,13 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 6 };
                   readonly many: false;
                 };
+                readonly deleted_at: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 6 };
+                  readonly many: false;
+                };
                 readonly height: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -517,6 +526,16 @@ type ContractBase = Omit<
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
                   readonly nullable: true;
+                  readonly many: false;
+                };
+                readonly is_deleted: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
                   readonly many: false;
                 };
                 readonly path: {
@@ -1244,6 +1263,14 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 6 };
                 };
               };
+              readonly deletedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 6 };
+                };
+              };
               readonly height: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -1259,6 +1286,10 @@ type ContractBase = Omit<
               readonly idUsers: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly isDeleted: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
               readonly path: {
                 readonly nullable: true;
@@ -1324,10 +1355,12 @@ type ContractBase = Omit<
               readonly namespaceId: 'public';
               readonly fields: {
                 readonly createdAt: { readonly column: 'created_at' };
+                readonly deletedAt: { readonly column: 'deleted_at' };
                 readonly height: { readonly column: 'height' };
                 readonly id: { readonly column: 'id' };
                 readonly idTemplates: { readonly column: 'id_templates' };
                 readonly idUsers: { readonly column: 'id_users' };
+                readonly isDeleted: { readonly column: 'is_deleted' };
                 readonly path: { readonly column: 'path' };
                 readonly shareExpiresAt: { readonly column: 'share_expires_at' };
                 readonly shareTokenHash: { readonly column: 'share_token_hash' };

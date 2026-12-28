@@ -233,6 +233,8 @@ describe('Server MCP POST /mcp (HTTP sungguhan)', () => {
         updatedAt: null,
         shareTokenHash: 'a'.repeat(64),
         shareExpiresAt: new Date('2027-01-01T00:00:00Z'),
+        isDeleted: false,
+        deletedAt: null,
       },
     ]);
     const client = await connect(tokenFor('user-1', ROLE.USER));

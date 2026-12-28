@@ -57,6 +57,16 @@
                   }
                 }
               },
+              "deletedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamp-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 6
+                  }
+                }
+              },
               "height": {
                 "nullable": true,
                 "type": {
@@ -82,6 +92,13 @@
                 "nullable": true,
                 "type": {
                   "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "isDeleted": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
                   "kind": "scalar"
                 }
               },
@@ -169,6 +186,9 @@
                 "createdAt": {
                   "column": "created_at"
                 },
+                "deletedAt": {
+                  "column": "deleted_at"
+                },
                 "height": {
                   "column": "height"
                 },
@@ -180,6 +200,9 @@
                 },
                 "idUsers": {
                   "column": "id_users"
+                },
+                "isDeleted": {
+                  "column": "is_deleted"
                 },
                 "path": {
                   "column": "path"
@@ -1162,6 +1185,14 @@
                     "precision": 6
                   }
                 },
+                "deleted_at": {
+                  "codecId": "pg/timestamp-date@1",
+                  "dataType": "pg/timestamp",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 6
+                  }
+                },
                 "height": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -1185,6 +1216,15 @@
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": true
+                },
+                "is_deleted": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": false
+                  },
+                  "nullable": false
                 },
                 "path": {
                   "codecId": "pg/text@1",
@@ -2043,7 +2083,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "e565d67e9a2ccf5e87afc4ad350f07a91f21001f9a73e1dc3d0c75dfc98a25c8"
+    "storageHash": "01b75273b5212c34b59bcccd5bee26781796484c8ff6ef4c4199e0a26ae0f310"
   },
   "capabilities": {
     "postgres": {
