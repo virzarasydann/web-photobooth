@@ -446,7 +446,7 @@
                     Edit
                   </button>
                   <button
-                    v-if="isSuperAdmin || item.status === 'draft'"
+                    v-if="item.status === 'draft'"
                     type="button"
                     @click="hapusTemplateItem(item)"
                     class="rounded-lg border-2 border-[#B42318] px-3 py-1.5 text-xs font-semibold text-[#B42318] hover:bg-[#FDECEA]"

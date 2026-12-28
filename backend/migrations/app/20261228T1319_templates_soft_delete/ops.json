@@ -1,0 +1,132 @@
+[
+  {
+    "id": "column.public.templates.deleted_at",
+    "label": "Add column \"deleted_at\" to \"templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "deleted_at",
+        "table": "templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"deleted_at\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "templates",
+          "deleted_at"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"deleted_at\" on \"templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"deleted_at\"",
+        "sql": "ALTER TABLE \"public\".\"templates\" ADD COLUMN \"deleted_at\" timestamp(6)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"deleted_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "templates",
+          "deleted_at"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"deleted_at\" on \"templates\""
+        }
+      },
+      {
+        "description": "verify column \"deleted_at\" has type \"timestamp(6) without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "templates",
+          "deleted_at",
+          "timestamp(6) without time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.templates.is_deleted",
+    "label": "Add column \"is_deleted\" to \"templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "is_deleted",
+        "table": "templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"is_deleted\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "templates",
+          "is_deleted"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"is_deleted\" on \"templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"is_deleted\"",
+        "sql": "ALTER TABLE \"public\".\"templates\" ADD COLUMN \"is_deleted\" bool DEFAULT false NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"is_deleted\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "templates",
+          "is_deleted"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"is_deleted\" on \"templates\""
+        }
+      },
+      {
+        "description": "verify column \"is_deleted\" has type \"boolean\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "templates",
+          "is_deleted",
+          "boolean"
+        ]
+      },
+      {
+        "description": "verify column \"is_deleted\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "templates",
+          "is_deleted",
+          "NO"
+        ]
+      }
+    ]
+  }
+]

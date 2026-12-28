@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'e565d67e9a2ccf5e87afc4ad350f07a91f21001f9a73e1dc3d0c75dfc98a25c8'>;
+  StorageHashBase<'6e79e3baf62e8e49b25bd888ec09c32b68b6e585eefe20f7dbf950de89fdd7a5'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -419,8 +419,10 @@ export namespace Models {
     accessLevel: FieldOutputTypes['public']['Templates']['accessLevel'];
     backgroundUrl: FieldOutputTypes['public']['Templates']['backgroundUrl'];
     createdAt: FieldOutputTypes['public']['Templates']['createdAt'];
+    deletedAt: FieldOutputTypes['public']['Templates']['deletedAt'];
     description: FieldOutputTypes['public']['Templates']['description'];
     id: FieldOutputTypes['public']['Templates']['id'];
+    isDeleted: FieldOutputTypes['public']['Templates']['isDeleted'];
     isOverlay: FieldOutputTypes['public']['Templates']['isOverlay'];
     name: FieldOutputTypes['public']['Templates']['name'];
     ownerId: FieldOutputTypes['public']['Templates']['ownerId'];
@@ -1010,6 +1012,13 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 6 };
                   readonly many: false;
                 };
+                readonly deleted_at: {
+                  readonly dataType: 'pg/timestamp';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly precision: 6 };
+                  readonly many: false;
+                };
                 readonly description: {
                   readonly dataType: 'pg/text';
                   readonly codecId: 'pg/text@1';
@@ -1023,6 +1032,16 @@ type ContractBase = Omit<
                   readonly default: {
                     readonly kind: 'function';
                     readonly expression: 'gen_random_uuid()';
+                  };
+                  readonly many: false;
+                };
+                readonly is_deleted: {
+                  readonly dataType: 'pg/bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
                   };
                   readonly many: false;
                 };
@@ -1745,6 +1764,14 @@ type ContractBase = Omit<
                   readonly typeParams: { readonly precision: 6 };
                 };
               };
+              readonly deletedAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamp-date@1';
+                  readonly typeParams: { readonly precision: 6 };
+                };
+              };
               readonly description: {
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
@@ -1752,6 +1779,10 @@ type ContractBase = Omit<
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly isDeleted: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
               };
               readonly isOverlay: {
                 readonly nullable: false;
@@ -1826,8 +1857,10 @@ type ContractBase = Omit<
                 readonly accessLevel: { readonly column: 'access_level' };
                 readonly backgroundUrl: { readonly column: 'background_url' };
                 readonly createdAt: { readonly column: 'created_at' };
+                readonly deletedAt: { readonly column: 'deleted_at' };
                 readonly description: { readonly column: 'description' };
                 readonly id: { readonly column: 'id' };
+                readonly isDeleted: { readonly column: 'is_deleted' };
                 readonly isOverlay: { readonly column: 'is_overlay' };
                 readonly name: { readonly column: 'name' };
                 readonly ownerId: { readonly column: 'owner_id' };
