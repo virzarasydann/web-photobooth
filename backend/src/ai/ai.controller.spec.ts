@@ -14,6 +14,7 @@ describe('AiController', () => {
         prompt: 'Halo AI',
         reply: 'Halo juga!',
         model: 'openai/gpt-oss-20b',
+        provider: 'groq',
         toolsUsed: [],
       }),
     };
@@ -41,6 +42,7 @@ describe('AiController', () => {
       prompt: 'Halo AI',
       reply: 'Halo juga!',
       model: 'openai/gpt-oss-20b',
+      provider: 'groq',
       toolsUsed: [],
     });
   });

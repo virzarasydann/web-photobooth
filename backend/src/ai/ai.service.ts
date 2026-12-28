@@ -2,21 +2,24 @@ import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import {
   AI_ERROR,
   type AiErrorInfo,
+  ALL_PROVIDERS_FAILED_MESSAGE,
   buildSystemPrompt,
   CLASSIFIER_OPTIONS,
   CLASSIFIER_PROMPT,
-  DEFAULT_GROQ_MODEL,
   FORBIDDEN_OUTPUT,
-  GROQ_CHAT_COMPLETIONS_URL,
   MAIN_AI_OPTIONS,
   MAX_TOOL_ROUNDS,
   OUTPUT_REFUSAL_REPLY,
   parseClassifierResult,
-  REASONING_EFFORT,
   REFUSAL_REPLY,
   REQUEST_TIMEOUT_MS,
-  supportsReasoningEffort,
 } from './ai.constants.js';
+import {
+  type AiProvider,
+  type AiProviderName,
+  getAiProviders,
+  reasoningEffortFor,
+} from './ai-providers.js';
 import {
   type GroqTool,
   type McpChatSession,
@@ -28,43 +31,47 @@ export interface ChatAiResult {
   prompt: string;
   reply: string;
   model: string;
+  // Provider yang menjawab: Groq (utama) atau Gemini (cadangan)
+  provider: AiProviderName;
   // Nama tool MCP yang diminta model saat menyusun jawaban
   toolsUsed: string[];
 }
 
-interface GroqToolCall {
+interface ChatToolCall {
   id: string;
   type: 'function';
   function: { name: string; arguments: string };
 }
 
-type GroqMessage =
+// Format pesan Chat Completions (format OpenAI), dipakai Groq dan Gemini
+type ChatMessage =
   | { role: 'system' | 'user'; content: string }
-  | { role: 'assistant'; content: string | null; tool_calls?: GroqToolCall[] }
+  | { role: 'assistant'; content: string | null; tool_calls?: ChatToolCall[] }
   | { role: 'tool'; tool_call_id: string; content: string };
 
-interface GroqRequest {
-  apiKey: string;
-  model: string;
-  messages: GroqMessage[];
+interface ChatRequest {
+  // classifier memakai model classifier, AI utama memakai model utama
+  kind: 'classifier' | 'main';
+  messages: ChatMessage[];
   temperature: number;
   maxTokens: number;
   tools?: GroqTool[];
 }
 
-interface GroqResult {
+interface ChatResult {
   content: string;
-  toolCalls: GroqToolCall[];
+  toolCalls: ChatToolCall[];
   model: string;
+  provider: AiProviderName;
 }
 
-interface GroqChatCompletionResponse {
+interface ChatCompletionResponse {
   model?: string;
   choices?: Array<{
     finish_reason?: string;
     message?: {
       content?: string | null;
-      tool_calls?: GroqToolCall[];
+      tool_calls?: ChatToolCall[];
     };
   }>;
   error?: {
@@ -72,10 +79,30 @@ interface GroqChatCompletionResponse {
   };
 }
 
+// Provider yang dipakai dalam satu chat. Kalau provider gagal, index maju
+// ke cadangan dan tetap di sana sampai chat selesai.
+interface ProviderRoute {
+  providers: AiProvider[];
+  index: number;
+  // Kode error tiap provider yang sudah gagal di chat ini
+  failedCodes: string[];
+}
+
+// Error dari satu provider, belum dikirim ke user: masih bisa dicoba
+// ulang ke provider cadangan.
+class AiProviderError extends Error {
+  constructor(readonly info: AiErrorInfo) {
+    super(info.code);
+  }
+}
+
 // Error dengan "code" supaya frontend bisa menampilkan alert yang sesuai
-function aiException(error: AiErrorInfo): HttpException {
+function aiException(
+  error: AiErrorInfo,
+  message: string = error.message,
+): HttpException {
   return new HttpException(
-    { statusCode: error.status, code: error.code, message: error.message },
+    { statusCode: error.status, code: error.code, message },
     error.status,
   );
 }
@@ -94,24 +121,21 @@ export class AiService {
    * 2. AI utama dikunci system prompt dan mengambil data aplikasi lewat
    *    tool MCP read-only sesuai role user (token user diteruskan ke /mcp),
    * 3. jawaban diperiksa lagi sebelum dikirim.
-   * Pesan ke Groq selalu disusun backend; frontend hanya mengirim teks pertanyaan.
+   * Groq dipakai lebih dulu; kalau gagal, chat otomatis pindah ke Gemini.
+   * Pesan ke provider AI selalu disusun backend; frontend hanya mengirim teks pertanyaan.
    * Pencatatan riwayat ke database (FR-016 & FR-017) ditangani terpisah oleh modul riwayat.
    */
   async chat(prompt: string, userToken: string): Promise<ChatAiResult> {
-    const apiKey = process.env['GROQ_API_KEY']?.trim();
-    if (!apiKey) {
-      this.logger.error('GROQ_API_KEY belum diisi di .env');
+    const providers = getAiProviders();
+    if (providers.length === 0) {
+      this.logger.error('GROQ_API_KEY dan GEMINI_API_KEY belum diisi di .env');
       throw aiException(AI_ERROR.NOT_CONFIGURED);
     }
-
-    const mainModel = process.env['GROQ_MODEL']?.trim() || DEFAULT_GROQ_MODEL;
-    const classifierModel =
-      process.env['GROQ_CLASSIFIER_MODEL']?.trim() || mainModel;
+    const route: ProviderRoute = { providers, index: 0, failedCodes: [] };
 
     // Lapis 1: di luar konteks → langsung ditolak, AI utama dan MCP tidak dipakai
-    const classifier = await this.callGroq({
-      apiKey,
-      model: classifierModel,
+    const classifier = await this.callAi(route, {
+      kind: 'classifier',
       messages: [
         { role: 'system', content: CLASSIFIER_PROMPT },
         { role: 'user', content: prompt },
@@ -124,6 +148,7 @@ export class AiService {
         prompt,
         reply: REFUSAL_REPLY,
         model: classifier.model,
+        provider: classifier.provider,
         toolsUsed: [],
       };
     }
@@ -131,11 +156,10 @@ export class AiService {
     // Lapis 2: AI utama dengan tool MCP read-only
     const toolsUsed: string[] = [];
     const session = await this.openMcpSession(userToken);
-    let answer: GroqResult;
+    let answer: ChatResult;
     try {
       answer = await this.answerWithTools({
-        apiKey,
-        model: mainModel,
+        route,
         prompt,
         session,
         toolsUsed,
@@ -150,6 +174,7 @@ export class AiService {
         prompt,
         reply: OUTPUT_REFUSAL_REPLY,
         model: answer.model,
+        provider: answer.provider,
         toolsUsed,
       };
     }
@@ -159,6 +184,7 @@ export class AiService {
       prompt,
       reply: normalizeReply(answer.content),
       model: answer.model,
+      provider: answer.provider,
       toolsUsed,
     };
   }
@@ -179,15 +205,14 @@ export class AiService {
   // Loop tool calling: maksimal MAX_TOOL_ROUNDS putaran tool, lalu satu
   // putaran terakhir tanpa tool supaya model wajib menjawab teks.
   private async answerWithTools(options: {
-    apiKey: string;
-    model: string;
+    route: ProviderRoute;
     prompt: string;
     session: McpChatSession | null;
     toolsUsed: string[];
-  }): Promise<GroqResult> {
-    const { apiKey, model, prompt, session, toolsUsed } = options;
+  }): Promise<ChatResult> {
+    const { route, prompt, session, toolsUsed } = options;
     const tools = session?.groqTools ?? [];
-    const messages: GroqMessage[] = [
+    const messages: ChatMessage[] = [
       { role: 'system', content: buildSystemPrompt() },
       { role: 'user', content: prompt },
     ];
@@ -195,9 +220,8 @@ export class AiService {
     for (let round = 0; ; round++) {
       const canUseTools = session !== null && tools.length > 0;
       const withTools = canUseTools && round < MAX_TOOL_ROUNDS;
-      const result = await this.callGroq({
-        apiKey,
-        model,
+      const result = await this.callAi(route, {
+        kind: 'main',
         messages,
         temperature: MAIN_AI_OPTIONS.temperature,
         maxTokens: MAIN_AI_OPTIONS.maxTokens,
@@ -229,29 +253,71 @@ export class AiService {
     }
   }
 
-  // Satu tempat untuk memanggil Groq, dipakai classifier dan AI utama
-  private async callGroq(request: GroqRequest): Promise<GroqResult> {
+  // Memanggil provider yang sedang dipakai. Kalau gagal dan masih ada
+  // cadangan, request yang sama dikirim ke provider berikutnya. Kalau semua
+  // provider gagal, error dikirim ke user sebagai alert.
+  private async callAi(
+    route: ProviderRoute,
+    request: ChatRequest,
+  ): Promise<ChatResult> {
+    for (;;) {
+      const provider = route.providers[route.index];
+      try {
+        return await this.callProvider(provider, request);
+      } catch (error) {
+        if (!(error instanceof AiProviderError)) throw error;
+        route.failedCodes.push(error.info.code);
+
+        const backup = route.providers[route.index + 1];
+        if (!backup) throw this.finalError(error.info, route.failedCodes);
+
+        this.logger.warn(
+          `${provider.label} gagal (${error.info.code}), pindah ke ${backup.label}`,
+        );
+        route.index++;
+      }
+    }
+  }
+
+  // Pesan alert: kalau AI utama dan cadangan sama-sama gagal, pesannya
+  // menyebut keduanya supaya user tahu semua layanan AI sudah dicoba.
+  private finalError(info: AiErrorInfo, failedCodes: string[]): HttpException {
+    if (failedCodes.length < 2) return aiException(info);
+    const sameCause = failedCodes.every((code) => code === info.code);
+    return aiException(
+      info,
+      sameCause ? info.allFailedMessage : ALL_PROVIDERS_FAILED_MESSAGE,
+    );
+  }
+
+  // Satu tempat untuk memanggil provider AI (Groq atau Gemini)
+  private async callProvider(
+    provider: AiProvider,
+    request: ChatRequest,
+  ): Promise<ChatResult> {
+    const model =
+      request.kind === 'classifier' ? provider.classifierModel : provider.model;
+    const reasoningEffort = reasoningEffortFor(provider.name, model);
+    const hasTools = request.tools !== undefined && request.tools.length > 0;
+
     let response: Response;
     try {
-      response = await fetch(GROQ_CHAT_COMPLETIONS_URL, {
+      response = await fetch(provider.url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${request.apiKey}`,
+          Authorization: `Bearer ${provider.apiKey}`,
         },
         body: JSON.stringify({
-          model: request.model,
+          model,
           messages: request.messages,
           temperature: request.temperature,
           max_tokens: request.maxTokens,
-          ...(supportsReasoningEffort(request.model) && {
-            reasoning_effort: REASONING_EFFORT,
-          }),
+          ...(reasoningEffort && { reasoning_effort: reasoningEffort }),
+          ...(hasTools && { tools: request.tools, tool_choice: 'auto' }),
           // Satu tool per langkah supaya urutan pemanggilan mudah diikuti
-          ...(request.tools &&
-            request.tools.length > 0 && {
-              tools: request.tools,
-              tool_choice: 'auto',
+          ...(hasTools &&
+            provider.acceptsParallelToolCalls && {
               parallel_tool_calls: false,
             }),
         }),
@@ -261,37 +327,46 @@ export class AiService {
       const isTimeout =
         error instanceof Error &&
         (error.name === 'TimeoutError' || error.name === 'AbortError');
-      this.logger.warn(`Gagal memanggil Groq: ${String(error)}`);
-      throw aiException(isTimeout ? AI_ERROR.TIMEOUT : AI_ERROR.UNREACHABLE);
+      this.logger.warn(`Gagal memanggil ${provider.label}: ${String(error)}`);
+      throw new AiProviderError(
+        isTimeout ? AI_ERROR.TIMEOUT : AI_ERROR.UNREACHABLE,
+      );
     }
 
-    const payload = (await response
-      .json()
-      .catch(() => null)) as GroqChatCompletionResponse | null;
+    const payload = (await response.json().catch(() => null)) as
+      ChatCompletionResponse | ChatCompletionResponse[] | null;
+    // Error Gemini kadang berbentuk array berisi satu objek error
+    const body = Array.isArray(payload) ? payload[0] : payload;
 
     if (!response.ok) {
-      // Pesan asli Groq hanya untuk log server, tidak dikirim ke user
+      const providerMessage = body?.error?.message ?? '-';
+      // Pesan asli provider hanya untuk log server, tidak dikirim ke user
       this.logger.warn(
-        `Groq status ${response.status}: ${payload?.error?.message ?? '-'}`,
+        `${provider.label} status ${response.status}: ${providerMessage}`,
       );
       // 429/413 = batas pemakaian (request/token per menit atau per hari) habis
       if (response.status === 429 || response.status === 413) {
-        throw aiException(AI_ERROR.QUOTA_EXCEEDED);
+        throw new AiProviderError(AI_ERROR.QUOTA_EXCEEDED);
       }
-      // 401/403 = API key salah atau tidak punya akses
-      if (response.status === 401 || response.status === 403) {
-        throw aiException(AI_ERROR.NOT_CONFIGURED);
+      // 401/403 = API key salah atau tidak punya akses. Gemini membalas key
+      // yang salah dengan 400 dan pesan berisi "API key".
+      const invalidKey =
+        response.status === 401 ||
+        response.status === 403 ||
+        (response.status === 400 && /api key/i.test(providerMessage));
+      if (invalidKey) {
+        throw new AiProviderError(AI_ERROR.NOT_CONFIGURED);
       }
-      throw aiException(AI_ERROR.UPSTREAM_ERROR);
+      throw new AiProviderError(AI_ERROR.UPSTREAM_ERROR);
     }
 
-    const choice = payload?.choices?.[0];
+    const choice = body?.choices?.[0];
     const content = choice?.message?.content?.trim() ?? '';
     const toolCalls = choice?.message?.tool_calls ?? [];
     // Konten kosong wajar bila model meminta tool; selain itu dianggap error
     if (!content && toolCalls.length === 0) {
       // finish_reason "length" = token habis sebelum model selesai menjawab
-      throw aiException(
+      throw new AiProviderError(
         choice?.finish_reason === 'length'
           ? AI_ERROR.TOKEN_LIMIT
           : AI_ERROR.UPSTREAM_ERROR,
@@ -301,7 +376,8 @@ export class AiService {
     return {
       content,
       toolCalls,
-      model: payload?.model?.trim() || request.model,
+      model: body?.model?.trim() || model,
+      provider: provider.name,
     };
   }
 }

@@ -156,9 +156,6 @@
       Kamu sedang offline. Pesan bisa dikirim lagi setelah
       internet tersambung.
     </p>
-
-    <!-- Tamu (belum login): chat AI khusus pengguna
-         terautentikasi (FR-013/014), jadi diajak login dulu -->
     <div
       v-if="!sudahLogin"
       class="shrink-0 border-t border-[#E6EBE8] bg-white p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] text-center sm:pb-3"
@@ -258,7 +255,6 @@ defineEmits(['close'])
 const route = useRoute()
 const { isOnline } = useOnlineStatus()
 
-// Warna dan ikon alert per jenis error (dari getChatErrorInfo)
 const ALERT_STYLE = {
   error: {
     bubble: 'border-red-200 bg-red-50 text-red-700',
@@ -332,8 +328,6 @@ async function askAi(text) {
       text: reply || EMPTY_REPLY_TEXT,
     })
   } catch (error) {
-    // Isi alert disesuaikan penyebabnya: offline, server mati,
-    // kuota/token AI habis, terlalu banyak pertanyaan, dll.
     addMessage({
       type: 'error',
       ...getChatErrorInfo(error, isOnline.value),

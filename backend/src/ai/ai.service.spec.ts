@@ -2,7 +2,10 @@ import { HttpException, Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AI_ERROR,
-  type AiErrorInfo,
+  ALL_PROVIDERS_FAILED_MESSAGE,
+  DEFAULT_GEMINI_MODEL,
+  GEMINI_CHAT_COMPLETIONS_URL,
+  GROQ_CHAT_COMPLETIONS_URL,
   MAX_TOOL_ROUNDS,
   OUTPUT_REFUSAL_REPLY,
   parseClassifierResult,
@@ -11,8 +14,11 @@ import {
 import { AiService } from './ai.service.js';
 import type { GroqTool, McpClientService } from './mcp-client.service.js';
 
-// Memastikan error yang dilempar punya status dan code yang benar
-async function expectAiError(promise: Promise<unknown>, expected: AiErrorInfo) {
+// Memastikan error yang dilempar punya status, code, dan pesan yang benar
+async function expectAiError(
+  promise: Promise<unknown>,
+  expected: { status: number; code: string; message: string },
+) {
   const error = await promise.then(
     () => null,
     (err: unknown) => err,
@@ -42,6 +48,23 @@ function groqReply(content: string, model = 'openai/gpt-oss-20b') {
   return jsonResponse({ model, choices: [{ message: { content } }] });
 }
 
+// Balasan teks tiruan dari Gemini (format sama, model berbeda)
+function geminiReply(content: string) {
+  return groqReply(content, DEFAULT_GEMINI_MODEL);
+}
+
+// Error Gemini kadang berbentuk array berisi satu objek error
+function geminiArrayError(
+  status: number,
+  message: string,
+  statusText = 'RESOURCE_EXHAUSTED',
+) {
+  return jsonResponse(
+    [{ error: { code: status, message, status: statusText } }],
+    status,
+  );
+}
+
 // Balasan tiruan saat model meminta satu tool
 function groqToolCall(name: string, args = '{}', id = 'call_1') {
   return jsonResponse({
@@ -63,6 +86,15 @@ function groqToolCall(name: string, args = '{}', id = 'call_1') {
 function bodyOf(call: unknown[]) {
   const init = call[1] as RequestInit;
   return JSON.parse(typeof init.body === 'string' ? init.body : '{}');
+}
+
+function urlOf(call: unknown[]) {
+  return call[0] as string;
+}
+
+// Pesan alert saat provider utama dan cadangan gagal karena hal yang sama
+function allFailed(error: (typeof AI_ERROR)[keyof typeof AI_ERROR]) {
+  return { ...error, message: error.allFailedMessage };
 }
 
 const ALLOWED = '{"allowed": true, "category": "paket_harga"}';
@@ -104,6 +136,9 @@ describe('AiService', () => {
     process.env['GROQ_API_KEY'] = 'gsk_test_key';
     delete process.env['GROQ_MODEL'];
     delete process.env['GROQ_CLASSIFIER_MODEL'];
+    // Test lama hanya memakai Groq; cadangan Gemini diuji di grup sendiri
+    delete process.env['GEMINI_API_KEY'];
+    delete process.env['GEMINI_MODEL'];
     // log error server tidak perlu tampil saat test
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
@@ -115,7 +150,7 @@ describe('AiService', () => {
     vi.restoreAllMocks();
   });
 
-  it('GROQ_API_KEY kosong → AI_NOT_CONFIGURED (503)', async () => {
+  it('GROQ_API_KEY dan GEMINI_API_KEY kosong → AI_NOT_CONFIGURED (503)', async () => {
     delete process.env['GROQ_API_KEY'];
     await expectAiError(
       service.chat('Halo AI', USER_TOKEN),
@@ -174,6 +209,7 @@ describe('AiService', () => {
       prompt: 'Halo',
       reply: 'Halo! Ada yang bisa dibantu?',
       model: 'openai/gpt-oss-20b',
+      provider: 'groq',
       toolsUsed: [],
     });
     expect(session.close).toHaveBeenCalledTimes(1);
@@ -374,6 +410,228 @@ describe('AiService', () => {
     globalThis.fetch = vi.fn().mockRejectedValue(timeout) as typeof fetch;
 
     await expectAiError(service.chat('Halo', USER_TOKEN), AI_ERROR.TIMEOUT);
+  });
+
+  describe('cadangan Gemini', () => {
+    beforeEach(() => {
+      process.env['GEMINI_API_KEY'] = 'gemini_test_key';
+    });
+
+    it('Groq lancar → Gemini tidak dipakai', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(groqReply(ALLOWED))
+        .mockResolvedValueOnce(groqReply('Halo dari Groq'));
+      globalThis.fetch = fetchMock as typeof fetch;
+
+      const result = await service.chat('Halo', USER_TOKEN);
+
+      expect(fetchMock.mock.calls.map(urlOf)).toEqual([
+        GROQ_CHAT_COMPLETIONS_URL,
+        GROQ_CHAT_COMPLETIONS_URL,
+      ]);
+      expect(result.provider).toBe('groq');
+    });
+
+    it('classifier Groq menolak → Gemini tidak dipanggil', async () => {
+      const fetchMock = vi.fn().mockResolvedValueOnce(groqReply(NOT_ALLOWED));
+      globalThis.fetch = fetchMock as typeof fetch;
+
+      const result = await service.chat('bikinkan HTML', USER_TOKEN);
+
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(result.reply).toBe(REFUSAL_REPLY);
+      expect(result.provider).toBe('groq');
+    });
+
+    it('Groq 429 di classifier → classifier dan AI utama dijawab Gemini', async () => {
+      const warn = vi.spyOn(Logger.prototype, 'warn');
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(groqError(429, 'Rate limit reached'))
+        .mockResolvedValueOnce(geminiReply(ALLOWED))
+        .mockResolvedValueOnce(geminiReply('Halo dari Gemini'));
+      globalThis.fetch = fetchMock as typeof fetch;
+
+      const result = await service.chat('Halo', USER_TOKEN);
+
+      // Groq hanya dicoba sekali; sisa chat tetap di Gemini
+      expect(fetchMock.mock.calls.map(urlOf)).toEqual([
+        GROQ_CHAT_COMPLETIONS_URL,
+        GEMINI_CHAT_COMPLETIONS_URL,
+        GEMINI_CHAT_COMPLETIONS_URL,
+      ]);
+      const [, init] = fetchMock.mock.calls[2] as [string, RequestInit];
+      expect(init.headers).toMatchObject({
+        Authorization: 'Bearer gemini_test_key',
+      });
+
+      const body = bodyOf(fetchMock.mock.calls[2]);
+      expect(body.model).toBe(DEFAULT_GEMINI_MODEL);
+      expect(body.reasoning_effort).toBe('low');
+      expect(body.tools).toEqual([LIST_ACTIVE_PACKAGES_TOOL]);
+      expect(body.tool_choice).toBe('auto');
+      // parameter ini tidak disebut di dokumentasi Gemini, jadi tidak dikirim
+      expect(body.parallel_tool_calls).toBeUndefined();
+      expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(USER_TOKEN);
+
+      expect(result).toMatchObject({
+        reply: 'Halo dari Gemini',
+        model: DEFAULT_GEMINI_MODEL,
+        provider: 'gemini',
+      });
+      expect(warn).toHaveBeenCalledWith(
+        'Groq gagal (AI_QUOTA_EXCEEDED), pindah ke Gemini',
+      );
+    });
+
+    it('Groq timeout → Gemini menjawab', async () => {
+      const timeout = new Error('timeout');
+      timeout.name = 'TimeoutError';
+      globalThis.fetch = vi
+        .fn()
+        .mockRejectedValueOnce(timeout)
+        .mockResolvedValueOnce(geminiReply(ALLOWED))
+        .mockResolvedValueOnce(geminiReply('Jawaban Gemini')) as typeof fetch;
+
+      const result = await service.chat('Halo', USER_TOKEN);
+
+      expect(result.provider).toBe('gemini');
+      expect(result.reply).toBe('Jawaban Gemini');
+    });
+
+    it('Groq gagal di tengah loop tool → putaran berikutnya ke Gemini dengan tool_call_id yang sama', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(groqReply(ALLOWED))
+        .mockResolvedValueOnce(
+          groqToolCall('list_active_packages', '{}', 'call_9'),
+        )
+        .mockResolvedValueOnce(groqError(500, 'internal'))
+        .mockResolvedValueOnce(geminiReply('Paket Bisnis Rp150.000 / bulan.'));
+      globalThis.fetch = fetchMock as typeof fetch;
+
+      const result = await service.chat('Berapa harga paket?', USER_TOKEN);
+
+      expect(urlOf(fetchMock.mock.calls[3])).toBe(GEMINI_CHAT_COMPLETIONS_URL);
+      const geminiMessages = bodyOf(fetchMock.mock.calls[3]).messages;
+      // Gemini menerima riwayat yang sama persis dengan request Groq yang gagal
+      expect(geminiMessages).toEqual(bodyOf(fetchMock.mock.calls[2]).messages);
+      expect(geminiMessages[3]).toMatchObject({
+        role: 'tool',
+        tool_call_id: 'call_9',
+      });
+      expect(session.call).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({
+        provider: 'gemini',
+        toolsUsed: ['list_active_packages'],
+        reply: 'Paket Bisnis Rp150.000 / bulan.',
+      });
+    });
+
+    it('kuota Groq dan Gemini sama-sama habis → alert kuota AI utama dan cadangan', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(groqError(429, 'Rate limit reached'))
+        .mockResolvedValueOnce(geminiArrayError(429, 'Quota exceeded'));
+      globalThis.fetch = fetchMock as typeof fetch;
+
+      await expectAiError(
+        service.chat('Halo', USER_TOKEN),
+        allFailed(AI_ERROR.QUOTA_EXCEEDED),
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(mcpClient.open).not.toHaveBeenCalled();
+    });
+
+    it('Groq dan Gemini gagal karena hal berbeda → alert umum AI utama dan cadangan', async () => {
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(groqError(429, 'Rate limit reached'))
+        .mockResolvedValueOnce(groqError(500, 'internal')) as typeof fetch;
+
+      await expectAiError(service.chat('Halo', USER_TOKEN), {
+        ...AI_ERROR.UPSTREAM_ERROR,
+        message: ALL_PROVIDERS_FAILED_MESSAGE,
+      });
+    });
+
+    it('key Groq dan Gemini salah (Gemini membalas 400) → alert AI belum bisa dipakai', async () => {
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(groqError(401, 'Invalid API Key'))
+        .mockResolvedValueOnce(
+          geminiArrayError(
+            400,
+            'Please pass a valid API key',
+            'INVALID_ARGUMENT',
+          ),
+        ) as typeof fetch;
+
+      await expectAiError(
+        service.chat('Halo', USER_TOKEN),
+        allFailed(AI_ERROR.NOT_CONFIGURED),
+      );
+    });
+
+    it('Gemini 400 selain masalah key → AI_UPSTREAM_ERROR', async () => {
+      delete process.env['GROQ_API_KEY'];
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          geminiArrayError(400, 'Invalid JSON payload', 'INVALID_ARGUMENT'),
+        ) as typeof fetch;
+
+      await expectAiError(
+        service.chat('Halo', USER_TOKEN),
+        AI_ERROR.UPSTREAM_ERROR,
+      );
+    });
+
+    it('Groq dan Gemini gagal di AI utama → sesi MCP tetap ditutup', async () => {
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(groqReply(ALLOWED))
+        .mockResolvedValueOnce(groqError(500, 'internal'))
+        .mockResolvedValueOnce(groqError(500, 'internal')) as typeof fetch;
+
+      await expectAiError(
+        service.chat('Berapa harga paket?', USER_TOKEN),
+        allFailed(AI_ERROR.UPSTREAM_ERROR),
+      );
+      expect(session.close).toHaveBeenCalledTimes(1);
+    });
+
+    it('hanya GEMINI_API_KEY yang diisi → langsung memakai Gemini', async () => {
+      delete process.env['GROQ_API_KEY'];
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(geminiReply(ALLOWED))
+        .mockResolvedValueOnce(geminiReply('Halo dari Gemini'));
+      globalThis.fetch = fetchMock as typeof fetch;
+
+      const result = await service.chat('Halo', USER_TOKEN);
+
+      expect(fetchMock.mock.calls.map(urlOf)).toEqual([
+        GEMINI_CHAT_COMPLETIONS_URL,
+        GEMINI_CHAT_COMPLETIONS_URL,
+      ]);
+      expect(result.provider).toBe('gemini');
+    });
+
+    it('hanya Gemini dan kuotanya habis → alert kuota biasa (tanpa kata cadangan)', async () => {
+      delete process.env['GROQ_API_KEY'];
+      globalThis.fetch = vi
+        .fn()
+        .mockResolvedValueOnce(
+          geminiArrayError(429, 'Quota exceeded'),
+        ) as typeof fetch;
+
+      await expectAiError(
+        service.chat('Halo', USER_TOKEN),
+        AI_ERROR.QUOTA_EXCEEDED,
+      );
+    });
   });
 });
 
