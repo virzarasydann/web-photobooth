@@ -3,6 +3,8 @@ import {
   ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
+import * as fs from 'fs';
+import { join } from 'path';
 import { describe, expect, it, vi } from 'vitest';
 import { ROLE } from '../auth/constants/roles.constant.js';
 import type { AuthUser } from '../auth/strategies/jwt.strategy.js';
@@ -34,6 +36,8 @@ function makeTemplate(overrides: TemplateOverrides = {}): TemplateRecord {
     accessLevel: 'guest',
     ownerId: null,
     isOverlay: true,
+    isDeleted: false,
+    deletedAt: null,
     ...overrides,
   } as unknown as TemplateRecord;
 }
@@ -144,6 +148,7 @@ function createMockPrisma(rows: TemplateRecord[] = []) {
   return {
     prisma,
     templatesModel,
+    store,
     getLastWhereArg: () => lastWhereArg,
     getLastCreateData: () => lastCreateData,
     getLastUpdateData: () => lastUpdateData,
@@ -367,14 +372,42 @@ describe('TemplatesService', () => {
     expect(disabled.status).toBe('disabled');
   });
 
-  it('admin can delete only own draft templates; super admin can delete any template', async () => {
+  it('admin soft deletes own draft: row and background file stay, only isDeleted/deletedAt change', async () => {
+    // File background asli dibuat supaya bisa dicek tidak ikut terhapus.
+    const filename = `test-soft-delete-${Date.now()}.png`;
+    const dir = join(process.cwd(), 'uploads', 'templates');
+    fs.mkdirSync(dir, { recursive: true });
+    const fullPath = join(dir, filename);
+    fs.writeFileSync(fullPath, 'dummy');
+
+    try {
+      const { prisma, store } = createMockPrisma([
+        makeTemplate({
+          ...adminADraft,
+          backgroundUrl: `uploads/templates/${filename}`,
+        }),
+      ]);
+      const service = new TemplatesService(prisma);
+
+      const result = await service.remove(adminADraft.id, adminA);
+
+      expect(result.message).toContain(adminADraft.id);
+      expect(store).toHaveLength(1);
+      expect(store[0].isDeleted).toBe(true);
+      expect(store[0].deletedAt).toBeInstanceOf(Date);
+      expect(fs.existsSync(fullPath)).toBe(true);
+    } finally {
+      fs.rmSync(fullPath, { force: true });
+    }
+  });
+
+  it('admin cannot delete another admin draft or own published template', async () => {
     const adminAPublished = makeTemplate({
       id: '00000000-0000-4000-8000-000000000009',
       ownerId: adminA.id,
       status: 'published',
     });
-    const { prisma } = createMockPrisma([
-      makeTemplate(adminADraft),
+    const { prisma, store } = createMockPrisma([
       adminAPublished,
       makeTemplate(adminBDraft),
     ]);
@@ -386,15 +419,103 @@ describe('TemplatesService', () => {
     await expect(service.remove(adminAPublished.id, adminA)).rejects.toThrow(
       ForbiddenException,
     );
+    expect(store.every((row) => row.isDeleted === false)).toBe(true);
+  });
 
-    const deletedDraft = await service.remove(adminADraft.id, adminA);
-    expect(deletedDraft.message).toContain(adminADraft.id);
+  it('super admin cannot delete published or disabled templates and is told to disable instead', async () => {
+    const { prisma, store } = createMockPrisma([
+      makeTemplate(memberPublished),
+      makeTemplate(disabledTemplate),
+    ]);
+    const service = new TemplatesService(prisma);
 
-    const deletedBySuper = await service.remove(
-      adminAPublished.id,
-      superAdmin,
+    const publishedError = await service
+      .remove(memberPublished.id, superAdmin)
+      .catch((err: unknown) => err);
+    expect(publishedError).toBeInstanceOf(ForbiddenException);
+    expect((publishedError as Error).message).toContain('disabled');
+
+    await expect(
+      service.remove(disabledTemplate.id, superAdmin),
+    ).rejects.toThrow(ForbiddenException);
+    expect(store.every((row) => row.isDeleted === false)).toBe(true);
+  });
+
+  it('super admin can soft delete a draft owned by any admin', async () => {
+    const { prisma, store } = createMockPrisma([makeTemplate(adminBDraft)]);
+    const service = new TemplatesService(prisma);
+
+    const result = await service.remove(adminBDraft.id, superAdmin);
+
+    expect(result.message).toContain(adminBDraft.id);
+    expect(store).toHaveLength(1);
+    expect(store[0].isDeleted).toBe(true);
+  });
+
+  it('soft-deleted templates are hidden from every list', async () => {
+    const deletedDraft = makeTemplate({
+      id: '00000000-0000-4000-8000-000000000006',
+      name: 'Draft Terhapus',
+      status: 'draft',
+      accessLevel: 'user',
+      ownerId: adminA.id,
+      isDeleted: true,
+      deletedAt: new Date('2026-12-20T00:00:00Z'),
+    });
+    // Jaga-jaga untuk data lama: baris published yang sudah terhapus juga disembunyikan.
+    const deletedGuest = makeTemplate({
+      id: '00000000-0000-4000-8000-000000000007',
+      name: 'Guest Terhapus',
+      status: 'published',
+      accessLevel: 'guest',
+      isDeleted: true,
+      deletedAt: new Date('2026-12-20T00:00:00Z'),
+    });
+    const { prisma } = createMockPrisma([
+      ...allFixtures.map((row) => makeTemplate(row)),
+      deletedDraft,
+      deletedGuest,
+    ]);
+    const service = new TemplatesService(prisma);
+
+    const guestList = await service.findPublic(undefined);
+    const adminList = await service.findPublic(adminA);
+    const mine = await service.findMine(adminA);
+    const manage = await service.findManage();
+
+    const hiddenIds = [deletedDraft.id, deletedGuest.id];
+    for (const list of [guestList, adminList, mine, manage]) {
+      expect(list.some((t) => hiddenIds.includes(t.id))).toBe(false);
+    }
+    expect(guestList.map((t) => t.id)).toEqual([guestPublished.id]);
+    expect(mine.map((t) => t.id)).toEqual([adminADraft.id]);
+    expect(manage).toHaveLength(allFixtures.length);
+  });
+
+  it('soft-deleted template returns 404 on detail, update and a second delete', async () => {
+    const { prisma } = createMockPrisma([makeTemplate(adminADraft)]);
+    const service = new TemplatesService(prisma);
+
+    await service.remove(adminADraft.id, adminA);
+
+    await expect(
+      service.findOneVisible(adminADraft.id, adminA),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.findOneVisible(adminADraft.id, superAdmin),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.update(adminADraft.id, { name: 'Hidup Lagi' }, adminA),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.update(adminADraft.id, { status: 'published' }, superAdmin),
+    ).rejects.toThrow(NotFoundException);
+    await expect(service.remove(adminADraft.id, adminA)).rejects.toThrow(
+      NotFoundException,
     );
-    expect(deletedBySuper.message).toContain(adminAPublished.id);
+    await expect(service.remove(adminADraft.id, superAdmin)).rejects.toThrow(
+      NotFoundException,
+    );
   });
 
   it('rejects path traversal, empty backgroundUrl, and spoofed uploads/ paths from client body', async () => {

@@ -44,6 +44,8 @@ namespace public {
     accessLevel   String(storage: varchar, length: 20)        @default("user") @map("access_level")
     ownerId       Uuid?                                       @map("owner_id")
     isOverlay     Boolean                                     @default(false) @map("is_overlay")
+    isDeleted     Boolean                                     @default(false) @map("is_deleted")
+    deletedAt     DateTime(storage: timestamp, precision: 6)? @map("deleted_at")
     galleries     Galleries[]
     owner         Users?                                      @relation(fields: [ownerId], references: [id], onDelete: SetNull, map: "templates_owner_id_fk")
 

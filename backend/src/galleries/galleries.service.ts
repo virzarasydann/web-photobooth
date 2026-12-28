@@ -194,7 +194,8 @@ export class GalleriesService {
       const template = await this.prisma.db.orm.public.Templates.whereUnique({
         id: input.idTemplates,
       }).first();
-      if (!template) {
+      // Template yang sudah di-soft delete tidak boleh dipakai untuk foto baru.
+      if (!template || template.isDeleted) {
         throw new NotFoundException('Template tidak ditemukan');
       }
     }

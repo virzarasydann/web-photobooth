@@ -51,7 +51,11 @@ function createTempUploadFile(filename: string, data: Buffer): string {
 
 function createMockPrisma(
   initialGalleries: Gallery[] = [],
-  initialTemplates: Array<{ id: string; name: string | null }> = [],
+  initialTemplates: Array<{
+    id: string;
+    name: string | null;
+    isDeleted?: boolean;
+  }> = [],
 ) {
   const galleries = [...initialGalleries];
   const templates = [...initialTemplates];
@@ -372,6 +376,29 @@ describe('GalleriesService share endpoints', () => {
         user: undefined,
       }),
     ).rejects.toThrow(NotFoundException);
+  });
+
+  it('rejects upload when the template was soft deleted', async () => {
+    const png = makeValidPngBuffer(800, 1200);
+    const filename = `test-deltpl-${Date.now()}.png`;
+    const fullPath = createTempUploadFile(filename, png);
+    tempFiles.push(fullPath);
+
+    const { prisma, galleries } = createMockPrisma(
+      [],
+      [{ id: validTemplateId, name: 'Draft Terhapus', isDeleted: true }],
+    );
+    const service = new GalleriesService(prisma);
+
+    await expect(
+      service.createShare({
+        relativePath: `uploads/galleries/${filename}`,
+        absolutePath: fullPath,
+        idTemplates: validTemplateId,
+        user: undefined,
+      }),
+    ).rejects.toThrow(NotFoundException);
+    expect(galleries).toHaveLength(0);
   });
 
   it('blocks path traversal on file download resolution', async () => {
