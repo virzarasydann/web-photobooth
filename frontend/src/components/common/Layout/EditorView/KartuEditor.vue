@@ -1,7 +1,4 @@
 <script setup>
-// Bingkai kartu yang dipakai semua bagian Editor
-// (garis tebal + bayangan). Warna latar, padding dan
-// tata letak isinya diatur lewat class dari luar.
 defineProps({
   tag: {
     type: String,

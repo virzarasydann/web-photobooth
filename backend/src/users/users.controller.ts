@@ -14,7 +14,6 @@ import { UpdateUserDto } from './dto/update-user.dto.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { ROLE } from '../auth/constants/roles.constant.js';
 
-// Semua endpoint users hanya untuk superadmin
 @Roles(ROLE.SUPER_ADMIN)
 @Controller('users')
 export class UsersController {

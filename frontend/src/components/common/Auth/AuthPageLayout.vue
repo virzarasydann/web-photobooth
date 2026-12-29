@@ -2,10 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 
-// Kerangka halaman login & register: panel kiri sama persis,
-// form di panel kanan dikirim lewat slot.
 defineProps({
-  // Padding vertikal panel form di layar md ke atas
   formPadding: {
     type: String,
     default: 'md:py-16',

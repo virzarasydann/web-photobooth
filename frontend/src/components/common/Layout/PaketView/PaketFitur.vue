@@ -4,10 +4,6 @@ import IkonSvg from '@/components/common/IkonSvg.vue'
 
 const props = defineProps(['teks'])
 
-// Di JSON, teks yang diapit tanda ** ditampilkan tebal.
-// Contoh: "**4 kali jepretan** foto" dipecah menjadi
-// "", "4 kali jepretan", dan " foto".
-// Potongan urutan ganjil (1, 3, ...) adalah yang tebal.
 const potongan = computed(() =>
   props.teks.split('**').map((isi, urutan) => ({
     isi,

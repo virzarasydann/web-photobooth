@@ -4,7 +4,6 @@ import { container } from '@/utils/container.js'
 import { useAmbilData } from '@/utils/ambilData.js'
 import StatusData from '@/components/common/StatusData.vue'
 import SkeletonBox from '@/components/common/SkeletonBox.vue'
-// import AppButton from '@/components/common/button/AppButton.vue'
 import HeroSkeleton from './HeroSkeleton.vue'
 
 const { data, loading, error, muat } = useAmbilData(
@@ -13,7 +12,6 @@ const { data, loading, error, muat } = useAmbilData(
 
 const kosong = computed(() => !data.value?.judulAwal)
 
-// Skeleton gambar tampil sampai banner selesai dimuat
 const gambarSiap = ref(false)
 </script>
 
@@ -35,7 +33,6 @@ const gambarSiap = ref(false)
         v-else
         class="grid grid-cols-1 items-center gap-6 md:grid-cols-2 min-[62rem]:gap-12"
       >
-        <!-- Teks hero -->
         <div class="text-center md:text-start">
           <h1
             class="mb-4 text-[clamp(2.4rem,6vw,4rem)] leading-[1.06] font-extrabold tracking-[-0.02em] text-[#153A2B]"
@@ -70,7 +67,6 @@ const gambarSiap = ref(false)
           </p>
         </div>
 
-        <!-- Banner -->
         <div class="text-center">
           <SkeletonBox
             v-if="!gambarSiap"

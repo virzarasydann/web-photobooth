@@ -73,7 +73,6 @@ async function handleRegister() {
       email: form.email.trim(),
       password: form.password,
     })
-    // Tidak auto-login: pindah ke halaman login dengan pesan sukses
     await router.push({
       name: 'login',
       query: { pesan: 'registrasi-berhasil' },

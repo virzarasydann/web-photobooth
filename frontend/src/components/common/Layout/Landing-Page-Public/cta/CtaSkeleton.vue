@@ -1,7 +1,4 @@
-<script setup>
-// Latar CTA gelap, jadi kotak skeleton memakai putih transparan
-// (bukan SkeletonBox yang warnanya untuk latar terang).
-</script>
+<script setup></script>
 
 <template>
   <div

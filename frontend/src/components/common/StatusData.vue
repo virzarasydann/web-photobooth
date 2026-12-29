@@ -1,6 +1,4 @@
 <script setup>
-// Tampilan untuk keadaan data: gagal dan kosong.
-// (Keadaan memuat memakai komponen Skeleton)
 defineProps(['error', 'kosong'])
 defineEmits(['ulangi'])
 </script>

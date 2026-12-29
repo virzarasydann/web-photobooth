@@ -1,7 +1,6 @@
 <script setup>
 import AppButton from './AppButton.vue'
 
-// size: 'sm' dipakai di header HP, kosong di laptop
 defineProps(['size'])
 </script>
 
@@ -11,7 +10,6 @@ defineProps(['size'])
     :size="size"
     to="/photobooth/guest"
   >
-    <!-- Ikon kamera -->
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox="0 0 24 24"

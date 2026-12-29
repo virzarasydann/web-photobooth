@@ -18,11 +18,9 @@ defineProps({
 
 const emit = defineEmits(['pilih', 'hapus'])
 
-// Nama dan deskripsi template baru, dikirim ke atas lewat v-model
 const nama = defineModel('nama', { default: '' })
 const deskripsi = defineModel('deskripsi', { default: '' })
 
-// Dua kolom isian dibuat dari satu daftar
 const daftarIsian = [
   {
     judul: 'Nama Template',
@@ -43,7 +41,6 @@ const daftarIsian = [
     aria-labelledby="judul-slot"
     class="flex flex-col gap-4 bg-white p-5"
   >
-    <!-- Data template baru -->
     <div class="flex flex-col gap-3">
       <label
         v-for="isian in daftarIsian"
@@ -90,7 +87,6 @@ const daftarIsian = [
         @click="emit('pilih', slotItem.id)"
       >
         <div class="flex items-center justify-between">
-          <!-- Tombol ini supaya slot bisa dipilih lewat keyboard -->
           <button
             type="button"
             class="cursor-pointer font-bold"
@@ -119,7 +115,6 @@ const daftarIsian = [
       </li>
     </ul>
 
-    <!-- Hasil JSON, dilipat supaya tidak memenuhi layar -->
     <details class="text-xs">
       <summary class="cursor-pointer font-semibold">
         Lihat JSON template baru

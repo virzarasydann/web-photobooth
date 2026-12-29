@@ -35,7 +35,6 @@ const headingClass =
     <div :class="[container, 'pt-12 pb-6']">
       <FooterSkeleton v-if="loading" />
 
-      <!-- Latar gelap, jadi pesan error ditulis di sini -->
       <div
         v-else-if="error || kosong"
         class="py-8 text-center"
@@ -56,7 +55,6 @@ const headingClass =
         <div
           class="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.6fr_1fr_1fr] md:gap-12"
         >
-          <!-- Logo + deskripsi -->
           <div class="col-span-2 md:col-span-1">
             <img
               src="@/assets/img/logo.png"
@@ -70,14 +68,12 @@ const headingClass =
             </p>
           </div>
 
-          <!-- Menu -->
           <div>
             <h3 :class="headingClass">{{ data.menu.judul }}</h3>
             <ul
               class="m-0 flex list-none flex-col gap-3 p-0 text-[0.9rem]"
             >
               <li v-for="item in data.menu.item" :key="item.teks">
-                <!-- Menu yang scroll ke section -->
                 <a
                   v-if="item.scroll"
                   :href="'#' + item.scroll"
@@ -86,7 +82,6 @@ const headingClass =
                 >
                   {{ item.teks }}
                 </a>
-                <!-- Menu yang pindah halaman -->
                 <RouterLink
                   v-else
                   :to="item.link"
@@ -98,7 +93,6 @@ const headingClass =
             </ul>
           </div>
 
-          <!-- Kontak -->
           <div>
             <h3 :class="headingClass">{{ data.kontak.judul }}</h3>
             <ul

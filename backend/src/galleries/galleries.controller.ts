@@ -271,8 +271,6 @@ const storage = diskStorage({
   },
 });
 
-// Semua endpoint galeri wajib login (guard global).
-// Kepemilikan foto dicek di service berdasarkan id user dari token.
 @Controller('galleries')
 export class GalleriesController {
   constructor(private readonly galleriesService: GalleriesService) {}

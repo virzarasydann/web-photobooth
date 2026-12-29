@@ -15,7 +15,6 @@ import type { Role } from './roles.service.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { ROLE } from '../auth/constants/roles.constant.js';
 
-// Semua endpoint roles hanya untuk superadmin
 @Roles(ROLE.SUPER_ADMIN)
 @Controller('roles')
 export class RolesController {

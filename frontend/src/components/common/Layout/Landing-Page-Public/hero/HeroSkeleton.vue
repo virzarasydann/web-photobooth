@@ -10,7 +10,6 @@ import SkeletonBox from '@/components/common/SkeletonBox.vue'
   >
     <span class="sr-only">Memuat data...</span>
 
-    <!-- Teks hero -->
     <div class="text-center md:text-start">
       <SkeletonBox
         class="mx-auto mb-3 h-12 w-full rounded-xl md:mx-0"
@@ -41,7 +40,6 @@ import SkeletonBox from '@/components/common/SkeletonBox.vue'
       </div>
     </div>
 
-    <!-- Tempat banner -->
     <div class="text-center">
       <SkeletonBox
         class="mx-auto h-72 w-full max-w-[28rem] rounded-[1.25rem] md:h-[28rem]"

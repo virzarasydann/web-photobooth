@@ -11,7 +11,6 @@ import { LoginDto } from './dto/login.dto.js';
 import { comparePassword } from './utils/password.util.js';
 import type { JwtPayload } from './strategies/jwt.strategy.js';
 
-// Bentuk data user yang dikirim ke frontend (tanpa password).
 export interface AuthUserResponse {
   id: string;
   name: string | null;
@@ -19,7 +18,6 @@ export interface AuthUserResponse {
   role: string | null;
 }
 
-// Bentuk minimal hasil query user + relasi roles.
 interface UserWithRole {
   id: string;
   name: string | null;
@@ -35,8 +33,6 @@ export class AuthService {
   ) {}
 
   async register(registerDto: RegisterDto) {
-    // Tanpa idRole → UsersService otomatis memberi role default (member).
-    // Cek email ganda (409) dan hash password juga sudah ada di UsersService.
     const user = await this.usersService.create({
       name: registerDto.name,
       email: registerDto.email,
@@ -52,7 +48,6 @@ export class AuthService {
       ? await comparePassword(loginDto.password, user.password)
       : false;
 
-    // Pesan sengaja dibuat sama supaya tidak ketahuan mana yang salah.
     if (!user || !isPasswordValid) {
       throw new UnauthorizedException('Email atau password salah');
     }

@@ -1,15 +1,12 @@
 <script setup>
 import { computed, ref } from 'vue'
 
-// Input form auth: label terhubung ke input, pesan error dibaca
-// screen reader, dan tombol Lihat/Tutup untuk password.
 const props = defineProps({
   id: { type: String, required: true },
   label: { type: String, required: true },
   type: { type: String, default: 'text' },
   autocomplete: { type: String, default: 'off' },
   placeholder: { type: String, default: '' },
-  // null = tidak menampilkan baris pesan error di bawah input
   error: { type: String, default: null },
 })
 

@@ -517,10 +517,8 @@ onUnmounted(() => {
   window.removeEventListener('menus-updated', loadMenus)
 })
 
-// Profil diambil dari GET /auth/me
 const { user, loading: profileLoading } = useCurrentUser()
 
-// "Ruben Sleepy" → "RS"
 function getInitials(name) {
   return name
     .split(' ')

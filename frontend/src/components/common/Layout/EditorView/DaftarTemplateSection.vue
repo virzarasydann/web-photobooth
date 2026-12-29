@@ -7,8 +7,6 @@ import TabelTemplate from './TabelTemplate.vue'
 import DaftarTemplateSkeleton from './DaftarTemplateSkeleton.vue'
 
 const props = defineProps({
-  // Naik setiap kali ada template baru disimpan,
-  // supaya daftar dimuat ulang dari file JSON
   versi: {
     type: Number,
     default: 0,
@@ -17,8 +15,6 @@ const props = defineProps({
 
 const emit = defineEmits(['preview', 'hapus'])
 
-// Daftar template, isinya diisi oleh FetchJson
-// (null = belum selesai dimuat)
 const templates = defineModel({ default: null })
 
 const alamatData = computed(() => {
@@ -31,7 +27,6 @@ const judul = computed(() => {
   return `Daftar Template (${templates.value.length})`
 })
 
-// Template lama belum punya status, jadi dianggap Aktif
 watch(templates, (isi) => {
   if (!isi) return
   for (const item of isi) {

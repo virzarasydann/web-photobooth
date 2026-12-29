@@ -20,6 +20,8 @@ export type TemplateStatus = (typeof TEMPLATE_STATUSES)[number];
 export const TEMPLATE_ACCESS_LEVELS = ['guest', 'user'] as const;
 export type TemplateAccessLevel = (typeof TEMPLATE_ACCESS_LEVELS)[number];
 
+export const SLOT_SHAPES = ['rect', 'circle'] as const;
+
 export class SlotConfigDto {
   @Type(() => Number)
   @IsInt()
@@ -27,7 +29,7 @@ export class SlotConfigDto {
   slotIndex!: number;
 
   @IsString()
-  @IsNotEmpty()
+  @IsIn(SLOT_SHAPES, { message: 'Bentuk slot harus rect atau circle' })
   shape!: string;
 
   @Type(() => Number)

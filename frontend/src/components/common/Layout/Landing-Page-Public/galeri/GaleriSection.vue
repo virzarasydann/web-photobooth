@@ -14,7 +14,6 @@ const tabAktif = ref('all')
 
 const kosong = computed(() => !data.value?.frame?.length)
 
-// Frame yang tampil mengikuti tab yang dipilih
 const frameTampil = computed(() => {
   if (tabAktif.value === 'all') return data.value.frame
   return data.value.frame.filter(

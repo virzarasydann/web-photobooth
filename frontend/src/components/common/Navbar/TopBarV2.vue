@@ -10,13 +10,11 @@ import { useRouter, useRoute } from 'vue-router'
 const router = useRouter()
 const route = useRoute()
 
-// Menu yang scroll ke section di halaman landing
 const menuSection = [
   { id: 'cara-kerja-section', label: 'Cara Kerja' },
   { id: 'galeri', label: 'Galeri' },
 ]
 
-// Class yang sama untuk semua item menu
 const kelasMenu =
   'block rounded-[50rem] px-2 py-[0.35rem] text-[0.9rem] tracking-[0.3px] no-underline hover:bg-white/15'
 const kelasAktif = 'bg-white font-semibold text-[#153A2B]'
@@ -111,8 +109,6 @@ async function goToSection(id) {
   }
 }
 
-// Menu dari sidebar mobile menjalankan fungsi yang sama
-// dengan menu di navbar laptop
 function klikMenuMobile(id) {
   if (id === 'beranda') {
     goToBeranda()
@@ -143,7 +139,6 @@ function klikMenuMobile(id) {
       </RouterLink>
 
       <div class="flex items-center gap-2">
-        <!-- <ButtonStart size="sm" /> -->
         <MenuMobile
           :menu-aktif="menuAktif"
           @pilih="klikMenuMobile"
@@ -157,7 +152,6 @@ function klikMenuMobile(id) {
   >
     <header :class="[container, 'py-4']">
       <div class="flex flex-wrap items-center gap-4">
-        <!-- Logo -->
         <RouterLink
           to="/"
           class="shrink-0 no-underline mx-auto mb-3 block h-12 w-auto md:mx-0"

@@ -2,8 +2,6 @@ import router from '@/router'
 import { apiRequest } from './apiClient.js'
 import { removeToken } from './authToken.js'
 
-// Pemanggilan endpoint /auth dikumpulkan di sini.
-
 export function loginUser(credentials) {
   return apiRequest('/auth/login', {
     method: 'POST',

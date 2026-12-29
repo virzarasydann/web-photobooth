@@ -15,10 +15,6 @@ import GaleriView from '@/views/Member/GaleriView.vue'
 import { ACCESS } from '@/config/authConfig.js'
 import { authGuard } from './authGuard.js'
 
-// meta.guestOnly    → hanya untuk yang belum login (login/register)
-// meta.requiresAuth → wajib login, semua role boleh
-// meta.roles        → wajib login dan role harus ada di daftar ini
-
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -131,7 +127,6 @@ const router = createRouter({
           meta: { roles: ACCESS.SUPER_ADMIN_AREA },
         },
         {
-          // Guest yang membuka galeri diarahkan ke halaman login
           path: 'galeri',
           name: 'galeri-foto',
           component: GaleriView,

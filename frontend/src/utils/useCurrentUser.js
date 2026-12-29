@@ -1,7 +1,6 @@
 import { ref, onMounted } from 'vue'
 import { fetchCurrentUser } from './authApi.js'
 
-// Mengambil data user yang sedang login dari GET /auth/me.
 export function useCurrentUser() {
   const user = ref(null)
   const loading = ref(true)

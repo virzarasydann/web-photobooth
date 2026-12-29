@@ -14,7 +14,6 @@ import { getJwtExpiresIn, getJwtSecret } from './constants/jwt.constant.js';
   imports: [
     UsersModule,
     PassportModule,
-    // registerAsync: .env dibaca saat aplikasi start, bukan saat file di-import
     JwtModule.registerAsync({
       useFactory: () => ({
         secret: getJwtSecret(),
@@ -26,7 +25,6 @@ import { getJwtExpiresIn, getJwtSecret } from './constants/jwt.constant.js';
   providers: [
     AuthService,
     JwtStrategy,
-    // Guard global: urutannya cek token dulu, baru cek role.
     { provide: APP_GUARD, useClass: JwtAuthGuard },
     { provide: APP_GUARD, useClass: RolesGuard },
   ],

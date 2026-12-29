@@ -12,7 +12,6 @@ const props = defineProps({
 
 const emit = defineEmits(['geser'])
 
-// Tombol panah menggeser slot yang dipilih (Shift = 10 titik)
 const handleKeydown = (e) => {
   if (!props.adaSlotTerpilih) return
 

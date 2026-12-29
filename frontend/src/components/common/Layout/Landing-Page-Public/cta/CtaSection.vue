@@ -25,7 +25,6 @@ const kosong = computed(() => !data.value?.judul)
 
         <CtaSkeleton v-if="loading" />
 
-        <!-- Latar gelap, jadi pesan error ditulis di sini -->
         <div
           v-else-if="error || kosong"
           class="relative py-6 text-center"

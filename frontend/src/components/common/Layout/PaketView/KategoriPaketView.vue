@@ -1,5 +1,4 @@
 <script setup>
-// daftar: nama-nama kategori paket (dari JSON)
 defineProps(['daftar'])
 </script>
 

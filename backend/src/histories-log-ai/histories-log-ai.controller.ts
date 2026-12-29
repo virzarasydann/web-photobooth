@@ -13,7 +13,6 @@ import { UpdateHistoriesLogAiDto } from './dto/update-histories-log-ai.dto.js';
 import { Roles } from '../auth/decorators/roles.decorator.js';
 import { ROLE } from '../auth/constants/roles.constant.js';
 
-// Semua endpoint riwayat AI hanya untuk superadmin
 @Roles(ROLE.SUPER_ADMIN)
 @Controller('histories-log-ai')
 export class HistoriesLogAiController {

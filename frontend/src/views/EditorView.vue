@@ -2,7 +2,6 @@
   <div
     class="mx-auto flex max-w-7xl flex-col gap-6 p-6 font-sans text-[#153A2B]"
   >
-    <!-- Judul halaman -->
     <div>
       <p
         class="mb-1 text-xs font-semibold tracking-[0.15em] text-[#7E3300] uppercase"
@@ -18,7 +17,6 @@
       </p>
     </div>
 
-    <!-- Toolbar -->
     <div
       class="flex flex-wrap items-center gap-3 rounded-xl border-2 border-[#153A2B] bg-white p-3 shadow-[4px_4px_0_#153A2B]"
     >
@@ -43,7 +41,6 @@
           Tambah slot
         </span>
 
-        <!-- Tombol slot kotak -->
         <button
           type="button"
           @click="addSlot('kotak')"
@@ -68,7 +65,6 @@
           Kotak
         </button>
 
-        <!-- Tombol slot bulat -->
         <button
           type="button"
           @click="addSlot('bulat')"
@@ -106,7 +102,6 @@
       </div>
 
       <div class="ml-auto flex items-center gap-2">
-        <!-- Cadangan: unduh JSON lalu pasang manual -->
         <button
           type="button"
           @click="saveAndDownloadJson"
@@ -144,7 +139,6 @@
       </div>
     </div>
 
-    <!-- Pesan hasil simpan -->
     <p
       v-if="pesanSimpan"
       class="rounded-lg border-2 px-4 py-2 text-sm font-semibold"
@@ -157,11 +151,9 @@
       {{ pesanSimpan }}
     </p>
 
-    <!-- Area kerja -->
     <div
       class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3"
     >
-      <!-- Canvas (kiri) -->
       <div
         ref="canvasWrapperRef"
         class="flex max-h-[85vh] min-h-[500px] overflow-auto rounded-xl border-2 border-[#153A2B] bg-[#FBF7EC] bg-[radial-gradient(#d8d0b8_1px,transparent_1px)] bg-[length:16px_16px] p-4 shadow-[4px_4px_0_#153A2B] lg:col-span-2"
@@ -185,11 +177,9 @@
         </div>
       </div>
 
-      <!-- Daftar slot (kanan) -->
       <div
         class="flex flex-col gap-4 rounded-xl border-2 border-[#153A2B] bg-white p-5 shadow-[4px_4px_0_#153A2B]"
       >
-        <!-- Data template baru -->
         <div class="flex flex-col gap-3">
           <label class="text-xs font-semibold">
             Nama Template
@@ -226,7 +216,9 @@
                 class="mt-1 w-full rounded-lg border-2 border-[#dce8e2] bg-white px-3 py-2 text-sm font-normal outline-none focus:border-[#153A2B]"
               >
                 <option value="draft">Draft</option>
-                <option value="published">Published</option>
+                <option v-if="!editingOwnerId" value="published">
+                  Published
+                </option>
                 <option value="disabled">Disabled</option>
               </select>
             </label>
@@ -304,7 +296,6 @@
           </div>
         </div>
 
-        <!-- Hasil JSON, dilipat supaya tidak memenuhi layar -->
         <details class="text-xs">
           <summary class="cursor-pointer font-semibold">
             Lihat JSON template baru
@@ -409,7 +400,9 @@
                   class="rounded-lg border-2 border-[#dce8e2] bg-white px-2 py-1 text-xs font-semibold outline-none focus:border-[#153A2B]"
                 >
                   <option value="draft">draft</option>
-                  <option value="published">published</option>
+                  <option v-if="!item.ownerId" value="published">
+                    published
+                  </option>
                   <option value="disabled">disabled</option>
                 </select>
                 <span v-else class="text-xs font-semibold uppercase">
@@ -448,7 +441,7 @@
                   <button
                     v-if="item.status === 'draft'"
                     type="button"
-                    @click="hapusTemplateItem(item)"
+                    @click="bukaModalHapus(item)"
                     class="rounded-lg border-2 border-[#B42318] px-3 py-1.5 text-xs font-semibold text-[#B42318] hover:bg-[#FDECEA]"
                   >
                     Hapus
@@ -460,6 +453,41 @@
         </table>
       </div>
     </div>
+
+    <BaseModal v-model:isOpen="modalHapusTerbuka" title="Hapus Template">
+      <p class="text-sm text-gray-700">
+        Yakin ingin menghapus template
+        <strong>{{ templateAkanDihapus?.name }}</strong>? Template ini tidak
+        akan muncul lagi di daftar maupun di photobooth.
+      </p>
+      <p
+        v-if="errorHapus"
+        role="alert"
+        class="mt-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"
+      >
+        {{ errorHapus }}
+      </p>
+      <template #footer>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            :disabled="sedangMenghapus"
+            @click="modalHapusTerbuka = false"
+            class="cursor-pointer rounded-2xl border border-gray-400 bg-white px-4 py-2 text-sm text-gray-700 disabled:opacity-50"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            :disabled="sedangMenghapus"
+            @click="konfirmasiHapusTemplate"
+            class="cursor-pointer rounded-2xl bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {{ sedangMenghapus ? 'Menghapus...' : 'Hapus Template' }}
+          </button>
+        </div>
+      </template>
+    </BaseModal>
   </div>
 </template>
 
@@ -467,6 +495,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
 import Konva from 'konva'
+import BaseModal from '@/components/BaseModal.vue'
 import { ROLE } from '@/config/authConfig.js'
 import { getUserRole } from '@/utils/authToken.js'
 import {
@@ -490,6 +519,7 @@ const sedangMemuatDaftar = ref(true)
 const errorDaftar = ref('')
 
 const editingId = ref(null)
+const editingOwnerId = ref(null)
 const editingBackgroundUrl = ref('')
 const isBackgroundLoaded = ref(false)
 const templateName = ref('')
@@ -499,21 +529,22 @@ const templateStatus = ref('draft')
 const templateAccessLevel = ref('user')
 const backgroundFileName = ref('template-1.png')
 
-// File gambar yang dipilih, dan status proses simpan
 let fileGambar = null
 const sedangMenyimpan = ref(false)
 const pesanSimpan = ref('')
 const simpanBerhasil = ref(false)
 
-// Data slot yang tampil di panel kanan
+const modalHapusTerbuka = ref(false)
+const templateAkanDihapus = ref(null)
+const sedangMenghapus = ref(false)
+const errorHapus = ref('')
+
 const slots = ref([])
-// id slot yang sedang dipilih
 const slotTerpilih = ref(null)
 
 let stage = null
 let layer = null
 let transformer = null
-// Menyimpan objek Konva tiap slot, kuncinya adalah id slot
 let daftarNode = {}
 
 // 1. Handle Upload Gambar Background
@@ -660,7 +691,6 @@ const initKonvaStage = (bgImg) => {
   })
   layer.add(bgKonva)
 
-  // Transformer untuk mengubah ukuran slot
   transformer = new Konva.Transformer({
     rotateEnabled: false,
     keepRatio: false,
@@ -748,14 +778,12 @@ const initKonvaStage = (bgImg) => {
   layer.batchDraw()
 }
 
-// 3. Pilih satu slot (dari klik di canvas atau di daftar kanan)
 const pilihSlot = (slotId) => {
   const item = slots.value.find((s) => s.id === slotId)
   const node = daftarNode[slotId]
   if (!item || !node) return
 
   if (item.bentuk === 'bulat') {
-    // Lingkaran: ukuran harus tetap bulat, jadi hanya pojok yang aktif
     transformer.keepRatio(true)
     transformer.enabledAnchors([
       'top-left',
@@ -764,7 +792,6 @@ const pilihSlot = (slotId) => {
       'bottom-right',
     ])
   } else {
-    // Kotak: bebas diubah lebar dan tingginya
     transformer.keepRatio(false)
     transformer.enabledAnchors([
       'top-left',
@@ -862,7 +889,6 @@ const createSlotNode = ({
   return slotId
 }
 
-// 4. Tambah slot baru, bentuknya 'kotak' atau 'bulat'
 const addSlot = (bentuk) => {
   if (!layer) return
 
@@ -945,14 +971,12 @@ const duplicateSlot = (index) => {
   })
 }
 
-// Salin posisi dan ukuran dari objek Konva ke data Vue
 const updateSlotState = (slotId) => {
   const item = slots.value.find((s) => s.id === slotId)
   const node = daftarNode[slotId]
   if (!item || !node) return
 
   if (item.bentuk === 'bulat') {
-    // Titik tengah diubah menjadi pojok kiri atas
     const radius = node.radius()
     item.x = Math.round(node.x() - radius)
     item.y = Math.round(node.y() - radius)
@@ -979,7 +1003,6 @@ const removeSlot = (index) => {
   layer.batchDraw()
 }
 
-// Susun data satu template baru dari yang sedang diedit
 const buatTemplateBaru = (
   daftarLama = daftarTemplate.value,
   namaGambar = backgroundFileName.value,
@@ -1008,7 +1031,6 @@ const generateJsonOutput = () => {
   return [...daftarTemplate.value, buatTemplateBaru()]
 }
 
-// 5. Unduh File JSON (cadangan)
 const saveAndDownloadJson = () => {
   const dataStr =
     'data:text/json;charset=utf-8,' +
@@ -1063,6 +1085,7 @@ const mulaiEditTemplate = (item) => {
   revokePreviewObjectUrl()
   const loadGen = ++editLoadGen
   editingId.value = item.id
+  editingOwnerId.value = item.ownerId ?? null
   editingBackgroundUrl.value =
     item.rawBackgroundUrl || item.backgroundUrl || ''
   fileGambar = null
@@ -1096,6 +1119,7 @@ const batalEdit = () => {
   bgPixelData = null
   editLoadGen += 1
   editingId.value = null
+  editingOwnerId.value = null
   editingBackgroundUrl.value = ''
   fileGambar = null
   templateName.value = ''
@@ -1229,10 +1253,21 @@ const ubahAksesTemplate = async (item, aksesBaru) => {
   }
 }
 
-const hapusTemplateItem = async (item) => {
-  pesanSimpan.value = ''
+const bukaModalHapus = (item) => {
+  templateAkanDihapus.value = item
+  errorHapus.value = ''
+  modalHapusTerbuka.value = true
+}
+
+const konfirmasiHapusTemplate = async () => {
+  const item = templateAkanDihapus.value
+  if (!item || sedangMenghapus.value) return
+  sedangMenghapus.value = true
+  errorHapus.value = ''
   try {
     await deleteTemplate(item.id)
+    modalHapusTerbuka.value = false
+    templateAkanDihapus.value = null
     if (editingId.value === item.id) {
       batalEdit()
     }
@@ -1240,8 +1275,9 @@ const hapusTemplateItem = async (item) => {
     pesanSimpan.value = `Template "${item.name}" berhasil dihapus.`
     await muatDaftarTemplate()
   } catch (error) {
-    simpanBerhasil.value = false
-    pesanSimpan.value = `Gagal menghapus template: ${error?.message || 'Coba lagi.'}`
+    errorHapus.value = `Gagal menghapus template: ${error?.message || 'Coba lagi.'}`
+  } finally {
+    sedangMenghapus.value = false
   }
 }
 

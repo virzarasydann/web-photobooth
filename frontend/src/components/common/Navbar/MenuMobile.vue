@@ -10,10 +10,8 @@ import { useRoute } from 'vue-router'
 import AppButton from '../button/AppButton.vue'
 import BrandLogo from '@/components/common/Layout/Landing-Page-Public/BrandLogo.vue'
 
-// menuAktif: menu yang sedang menyala di halaman landing (dari TopBarV2)
 const props = defineProps(['menuAktif'])
 
-// pilih: memberi tahu TopBarV2 menu mana yang diklik
 const emit = defineEmits(['pilih'])
 
 const route = useRoute()
@@ -32,8 +30,6 @@ const daftarMenu = [
   { id: 'paket', label: 'Paket', href: '/paket-view' },
 ]
 
-// Menu yang menyala: di halaman Paket menu Paket,
-// di landing page mengikuti posisi scroll
 const idAktif = computed(() => {
   if (route.path === '/paket-view') return 'paket'
   if (route.path === '/') return props.menuAktif
@@ -61,7 +57,6 @@ function cekTombol(event) {
   if (event.key === 'Escape') tutupSidebar()
 }
 
-// Kalau layar dibesarkan jadi laptop, sidebar ditutup
 function cekUkuranLayar() {
   if (window.innerWidth >= 768) buka.value = false
 }
@@ -78,7 +73,6 @@ watch(buka, (nilai) => {
   }
 })
 
-// Pindah halaman (misalnya lewat tombol Masuk) menutup sidebar
 watch(
   () => route.fullPath,
   () => {
@@ -120,7 +114,6 @@ onUnmounted(() => {
   </button>
 
   <Teleport to="body">
-    <!-- Latar gelap di belakang sidebar -->
     <Transition
       enter-active-class="transition-opacity duration-300 ease-out motion-reduce:transition-none"
       enter-from-class="opacity-0"
@@ -135,7 +128,6 @@ onUnmounted(() => {
       ></div>
     </Transition>
 
-    <!-- Sidebar yang geser dari kiri -->
     <Transition
       enter-active-class="transition-transform duration-300 ease-out motion-reduce:transition-none"
       enter-from-class="-translate-x-full"

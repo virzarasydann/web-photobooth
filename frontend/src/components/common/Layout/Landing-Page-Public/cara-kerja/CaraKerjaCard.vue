@@ -14,7 +14,6 @@ const props = defineProps([
   'gelap',
 ])
 
-// Warna kartu terang dan kartu gelap
 const temaTerang = {
   kartu: 'bg-[#FFF8EC]',
   nomor: 'text-[#CD692C]',

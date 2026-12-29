@@ -10,7 +10,6 @@ import { ROLES_KEY } from '../decorators/roles.decorator.js';
 import type { RoleName } from '../constants/roles.constant.js';
 import type { AuthUser } from '../strategies/jwt.strategy.js';
 
-// Dijalankan setelah JwtAuthGuard. Endpoint tanpa @Roles cukup login saja.
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(@Inject(Reflector) private readonly reflector: Reflector) {}
