@@ -22,11 +22,13 @@ const router = createRouter({
       path: '/',
       name: 'landing',
       component: LandingLayout,
+      meta: { bantuanPublik: true },
     },
     {
       path: '/paket-view',
       name: 'paketview',
       component: () => import('../views/PaketView.vue'),
+      meta: { bantuanPublik: true },
     },
     {
       path: '/test',

@@ -67,6 +67,8 @@ namespace public {
     shareExpiresAt DateTime(storage: timestamp, precision: 6)? @map("share_expires_at")
     width          Int?
     height         Int?
+    isDeleted      Boolean                                     @default(false) @map("is_deleted")
+    deletedAt      DateTime(storage: timestamp, precision: 6)? @map("deleted_at")
     templates      Templates?                                  @relation(fields: [idTemplates], references: [id], map: "galleries_id_templates_fkey", index: false)
     users          Users?                                      @relation(fields: [idUsers], references: [id], map: "galleries_id_users_fkey", index: false)
 

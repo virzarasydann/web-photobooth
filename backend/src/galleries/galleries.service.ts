@@ -16,7 +16,7 @@ import { CreateGalleryDto } from './dto/create-gallery.dto.js';
 import { UpdateGalleryDto } from './dto/update-gallery.dto.js';
 import type { AuthUser } from '../auth/strategies/jwt.strategy.js';
 import * as fs from 'fs';
-import { join, resolve, sep } from 'path';
+import { resolve, sep } from 'path';
 
 export type Gallery = Scalars<Models.public_Galleries>;
 
@@ -703,6 +703,7 @@ export class GalleriesService {
 
     const gallery = await this.prisma.db.orm.public.Galleries.where({
       shareTokenHash: hashShareToken(token),
+      isDeleted: false,
     }).first();
     if (!gallery) {
       throw new NotFoundException('Tautan foto tidak ditemukan');
@@ -719,7 +720,10 @@ export class GalleriesService {
   }
 
   async findAll(userId: string): Promise<Gallery[]> {
-    return this.prisma.db.orm.public.Galleries.where({ idUsers: userId }).all();
+    return this.prisma.db.orm.public.Galleries.where({
+      idUsers: userId,
+      isDeleted: false,
+    }).all();
   }
 
   async findOne(id: string, userId: string): Promise<Gallery> {
@@ -736,6 +740,7 @@ export class GalleriesService {
 
     const updated = await this.prisma.db.orm.public.Galleries.where({
       id,
+      isDeleted: false,
     }).update(updateGalleryDto);
     if (!updated) {
       throw new NotFoundException(
@@ -746,38 +751,30 @@ export class GalleriesService {
   }
 
   async remove(id: string, userId: string): Promise<Gallery> {
-    const gallery = await this.findOwnedGallery(id, userId);
+    await this.findOwnedGallery(id, userId);
 
+    const now = new Date();
     const deleted = await this.prisma.db.orm.public.Galleries.where({
       id,
-    }).delete();
+      isDeleted: false,
+    }).update({
+      isDeleted: true,
+      deletedAt: now,
+      updatedAt: now,
+    });
     if (!deleted) {
       throw new NotFoundException(
         `Galeri foto dengan ID ${id} tidak ditemukan`,
       );
     }
 
-    if (gallery.path) {
-      try {
-        const fullFilePath = join(process.cwd(), gallery.path);
-        if (fs.existsSync(fullFilePath)) {
-          fs.unlinkSync(fullFilePath);
-        }
-        const compressedPath = getCompressedSiblingPath(fullFilePath);
-        if (fs.existsSync(compressedPath)) {
-          fs.unlinkSync(compressedPath);
-        }
-      } catch (err) {
-        console.warn(`Gagal menghapus file fisik ${gallery.path}:`, err);
-      }
-    }
-
     return deleted;
   }
 
   private async findOwnedGallery(id: string, userId: string): Promise<Gallery> {
-    const gallery = await this.prisma.db.orm.public.Galleries.whereUnique({
+    const gallery = await this.prisma.db.orm.public.Galleries.where({
       id,
+      isDeleted: false,
     }).first();
     if (!gallery) {
       throw new NotFoundException(

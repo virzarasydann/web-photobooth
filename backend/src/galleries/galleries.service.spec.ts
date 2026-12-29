@@ -64,6 +64,14 @@ function createMockPrisma(
   const makeQuery = <T extends Record<string, unknown>>(filtered: T[]) => ({
     first: vi.fn().mockImplementation(async () => filtered[0] ?? null),
     all: vi.fn().mockImplementation(async () => [...filtered]),
+    update: vi
+      .fn()
+      .mockImplementation(async (data: Record<string, unknown>) => {
+        const target = filtered[0];
+        if (!target) return null;
+        Object.assign(target, data);
+        return target;
+      }),
   });
 
   const filterRows = <T extends Record<string, unknown>>(
@@ -102,6 +110,8 @@ function createMockPrisma(
                   shareExpiresAt: null,
                   width: null,
                   height: null,
+                  isDeleted: false,
+                  deletedAt: null,
                   ...data,
                 } as unknown as Gallery;
                 galleries.push(row);
@@ -296,6 +306,8 @@ describe('GalleriesService share endpoints', () => {
       shareExpiresAt: new Date(Date.now() - 1000),
       width: 600,
       height: 1800,
+      isDeleted: false,
+      deletedAt: null,
     } as unknown as Gallery;
 
     const { prisma } = createMockPrisma([expiredGallery]);
@@ -404,6 +416,8 @@ describe('GalleriesService share endpoints', () => {
       shareExpiresAt: new Date(Date.now() + 86400_000),
       width: 100,
       height: 100,
+      isDeleted: false,
+      deletedAt: null,
     } as unknown as Gallery;
 
     const { prisma } = createMockPrisma([traversalRow]);
@@ -610,6 +624,8 @@ describe('GalleriesService share endpoints', () => {
       shareExpiresAt: new Date(Date.now() + 86400_000),
       width: 600,
       height: 900,
+      isDeleted: false,
+      deletedAt: null,
     } as unknown as Gallery;
 
     const { prisma } = createMockPrisma([legacyRow]);
@@ -635,6 +651,144 @@ describe('GalleriesService share endpoints', () => {
     await expect(
       controller.getSharedFile('a'.repeat(43), undefined, '../bad', fakeRes),
     ).rejects.toThrow(BadRequestException);
+  });
+});
+
+describe('GalleriesService soft delete', () => {
+  const ownerId = '22222222-2222-4222-8222-222222222222';
+  const otherUserId = '33333333-3333-4333-8333-333333333333';
+
+  function makeGalleryRow(overrides: Partial<Gallery> = {}): Gallery {
+    return {
+      id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      idUsers: ownerId,
+      idTemplates: null,
+      path: 'uploads/galleries/sample.png',
+      createdAt: new Date('2026-12-01T00:00:00Z'),
+      updatedAt: new Date('2026-12-01T00:00:00Z'),
+      shareTokenHash: null,
+      shareExpiresAt: null,
+      width: 600,
+      height: 1800,
+      isDeleted: false,
+      deletedAt: null,
+      ...overrides,
+    };
+  }
+
+  it('marks gallery as soft deleted with deletedAt and keeps original and compressed files on disk', async () => {
+    const filename = `test-soft-delete-${Date.now()}.png`;
+    const originalPath = createTempUploadFile(
+      filename,
+      makeValidPngBuffer(600, 1800),
+    );
+    const compressedPath = getCompressedSiblingPath(originalPath);
+    fs.writeFileSync(compressedPath, Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+    tempFiles.push(originalPath);
+
+    const row = makeGalleryRow({ path: `uploads/galleries/${filename}` });
+    const { prisma, galleries } = createMockPrisma([row]);
+    const service = new GalleriesService(prisma);
+
+    const before = Date.now();
+    const removed = await service.remove(row.id, ownerId);
+    const after = Date.now();
+
+    expect(removed.isDeleted).toBe(true);
+    expect(removed.deletedAt).toBeInstanceOf(Date);
+    expect(removed.deletedAt!.getTime()).toBeGreaterThanOrEqual(before);
+    expect(removed.deletedAt!.getTime()).toBeLessThanOrEqual(after);
+    expect(galleries).toHaveLength(1);
+    expect(galleries[0]?.isDeleted).toBe(true);
+    expect(fs.existsSync(originalPath)).toBe(true);
+    expect(fs.existsSync(compressedPath)).toBe(true);
+  });
+
+  it('returns only non-deleted galleries owned by the user in findAll', async () => {
+    const activeOwned = makeGalleryRow({
+      id: '11111111-1111-4111-8111-111111111111',
+      idUsers: ownerId,
+      isDeleted: false,
+    });
+    const deletedOwned = makeGalleryRow({
+      id: '22222222-2222-4222-8222-222222222222',
+      idUsers: ownerId,
+      isDeleted: true,
+      deletedAt: new Date(),
+    });
+    const activeOther = makeGalleryRow({
+      id: '33333333-3333-4333-8333-333333333333',
+      idUsers: otherUserId,
+      isDeleted: false,
+    });
+
+    const { prisma } = createMockPrisma([
+      activeOwned,
+      deletedOwned,
+      activeOther,
+    ]);
+    const service = new GalleriesService(prisma);
+
+    const result = await service.findAll(ownerId);
+    expect(result).toEqual([activeOwned]);
+  });
+
+  it('throws NotFoundException on findOne, update, and remove for soft-deleted galleries', async () => {
+    const deletedRow = makeGalleryRow({
+      isDeleted: true,
+      deletedAt: new Date(),
+    });
+    const { prisma } = createMockPrisma([deletedRow]);
+    const service = new GalleriesService(prisma);
+
+    await expect(service.findOne(deletedRow.id, ownerId)).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(
+      service.update(deletedRow.id, { path: 'uploads/galleries/new.png' }, ownerId),
+    ).rejects.toThrow(NotFoundException);
+    await expect(service.remove(deletedRow.id, ownerId)).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('throws NotFoundException for share metadata and file when shared gallery is soft-deleted', async () => {
+    const token = 'd'.repeat(43);
+    const tokenHash = createHash('sha256').update(token).digest('hex');
+    const filename = `test-soft-share-${Date.now()}.png`;
+    const fullPath = createTempUploadFile(
+      filename,
+      makeValidPngBuffer(600, 1800),
+    );
+    tempFiles.push(fullPath);
+
+    const deletedShared = makeGalleryRow({
+      idUsers: null,
+      path: `uploads/galleries/${filename}`,
+      shareTokenHash: tokenHash,
+      shareExpiresAt: new Date(Date.now() + 86400_000),
+      isDeleted: true,
+      deletedAt: new Date(),
+    });
+    const { prisma } = createMockPrisma([deletedShared]);
+    const service = new GalleriesService(prisma);
+
+    await expect(service.getSharedMetadata(token)).rejects.toThrow(
+      NotFoundException,
+    );
+    await expect(service.getSharedFile(token)).rejects.toThrow(
+      NotFoundException,
+    );
+  });
+
+  it('throws ForbiddenException when another user tries to remove an active gallery', async () => {
+    const row = makeGalleryRow({ idUsers: ownerId, isDeleted: false });
+    const { prisma } = createMockPrisma([row]);
+    const service = new GalleriesService(prisma);
+
+    await expect(service.remove(row.id, otherUserId)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 });
 

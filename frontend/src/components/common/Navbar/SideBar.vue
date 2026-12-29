@@ -224,24 +224,10 @@
           title="Buka Bantuan AI"
           aria-label="Buka Bantuan AI"
         >
-          <svg
+          <IkonSvg
+            nama="chat"
             class="h-7 w-7 shrink-0"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
-            stroke-width="2"
-          >
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              d="M20.25 11.25c0 4.142-3.694 7.5-8.25 7.5a9.5 9.5 0 0 1-3.72-.748L3.75 19.5l1.498-3.745A7.067 7.067 0 0 1 3.75 11.25c0-4.142 3.694-7.5 8.25-7.5s8.25 3.358 8.25 7.5Z"
-            />
-            <path
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              d="M8.625 11.25h.008v.008h-.008v-.008Zm3.375 0h.008v.008H12v-.008Zm3.375 0h.008v.008h-.008v-.008Z"
-            />
-          </svg>
+          />
           <span v-if="!isCompact">Bantuan</span>
         </button>
       </div>
@@ -348,6 +334,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import BrandLogo from '@/components/common/Layout/Landing-Page-Public/BrandLogo.vue'
+import IkonSvg from '@/components/common/IkonSvg.vue'
 import { ROLE_LABEL } from '@/config/authConfig.js'
 import {
   groupMenusBySection,

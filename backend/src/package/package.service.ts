@@ -31,6 +31,11 @@ export class PackageService {
     };
   }
 
+  // Hanya paket berstatus AKTIF (dipakai Asisten AI sebagai data harga)
+  async findActive(): Promise<Package[]> {
+    return this.prisma.db.orm.public.Package.where({ status: 'AKTIF' }).all();
+  }
+
   async findOne(id: string): Promise<Package> {
     const pkg = await this.prisma.db.orm.public.Package.whereUnique({
       id,

@@ -7,6 +7,7 @@ import { OptionalJwtAuthGuard } from './optional-jwt-auth.guard.js';
 
 function createHttpContext(headers: Record<string, string | undefined> = {}) {
   return {
+    getType: () => 'http',
     getHandler: () => () => undefined,
     getClass: () => class TestController {},
     switchToHttp: () => ({

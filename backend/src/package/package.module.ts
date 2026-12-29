@@ -5,5 +5,6 @@ import { PackageController } from './package.controller.js';
 @Module({
   controllers: [PackageController],
   providers: [PackageService],
+  exports: [PackageService],
 })
 export class PackageModule {}
