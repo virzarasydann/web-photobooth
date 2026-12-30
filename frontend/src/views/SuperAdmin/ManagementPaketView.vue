@@ -13,23 +13,20 @@
         <div
           class="flex w-full flex-col gap-2 md:w-auto md:items-end"
         >
-          <button
-            type="button"
-            @click="openAddModal"
+          <TombolPrimer
+            class="w-full md:w-40"
             :disabled="
-              isLoading ||
-              Boolean(loadError) ||
-              pakets.length >= MAX_PAKET
+              isLoading || Boolean(loadError) || penuh
             "
-            class="bg-[#2F523E] w-full md:w-40 p-2 rounded-2xl rounded-b-2xl cursor-pointer text-white disabled:opacity-50 disabled:cursor-not-allowed"
+            @click="bukaModal()"
           >
             + Tambah Paket
-          </button>
+          </TombolPrimer>
           <p
-            v-if="pakets.length >= MAX_PAKET"
+            v-if="penuh"
             class="text-center text-sm font-semibold text-gray-500 md:text-right"
           >
-            Maksimal 3 paket tercapai.
+            {{ PESAN_PENUH }}
           </p>
         </div>
       </div>
@@ -40,13 +37,7 @@
       </p>
     </section>
 
-    <p
-      v-if="statusError"
-      role="alert"
-      class="mt-6 rounded-xl border border-red-200 bg-red-100 p-3 text-center text-sm font-semibold text-red-600"
-    >
-      {{ statusError }}
-    </p>
+    <PesanGalat :pesan="statusError" class="mt-6" />
 
     <section class="w-full mt-10 min-w-0">
       <div
@@ -58,12 +49,9 @@
         <table class="w-full">
           <thead class="bg-white">
             <tr class="text-gray-500">
-              <th>NO</th>
-              <th>NAMA PAKET</th>
-              <th>DESKRIPSI</th>
-              <th>HARGA</th>
-              <th>STATUS PAKET</th>
-              <th>AKSI</th>
+              <th v-for="kolom in KOLOM" :key="kolom.label">
+                {{ kolom.judul }}
+              </th>
             </tr>
           </thead>
           <tbody class="bg-white">
@@ -73,42 +61,19 @@
                 :key="n"
                 aria-hidden="true"
               >
-                <td data-label="No">
-                  <SkeletonBox
-                    class="h-4 w-6 rounded-full"
-                  />
-                </td>
-                <td data-label="Nama Paket">
-                  <SkeletonBox
-                    class="h-4 w-28 rounded-full"
-                  />
-                </td>
-                <td data-label="Deskripsi">
-                  <SkeletonBox
-                    class="h-4 w-48 max-w-full rounded-full"
-                  />
-                </td>
-                <td data-label="Harga">
-                  <SkeletonBox
-                    class="h-4 w-20 rounded-full"
-                  />
-                </td>
-                <td data-label="Status">
-                  <SkeletonBox
-                    class="h-6 w-24 rounded-full"
-                  />
-                </td>
-                <td data-label="Aksi">
-                  <SkeletonBox
-                    class="h-7 w-16 rounded-2xl"
-                  />
+                <td
+                  v-for="kolom in KOLOM"
+                  :key="kolom.label"
+                  :data-label="kolom.label"
+                >
+                  <SkeletonBox :class="kolom.skeleton" />
                 </td>
               </tr>
             </template>
 
             <tr v-else-if="loadError" role="alert">
               <td
-                colspan="6"
+                :colspan="KOLOM.length"
                 class="px-4 py-8 text-center text-red-600"
               >
                 {{ loadError }}
@@ -124,7 +89,7 @@
 
             <tr v-else-if="pakets.length === 0">
               <td
-                colspan="6"
+                :colspan="KOLOM.length"
                 class="px-4 py-8 text-center text-gray-500"
               >
                 Belum ada paket. Klik "+ Tambah Paket" untuk
@@ -178,52 +143,19 @@
                   class="table-data-name"
                 >
                   <div class="flex items-center">
-                    <div
-                      class="wrapper-toggle inline-block w-20"
-                    >
-                      <input
-                        class="cursor-pointer disabled:cursor-wait"
-                        type="checkbox"
-                        :checked="paket.status === 'AKTIF'"
-                        :disabled="
-                          statusDiproses === paket.id
-                        "
-                        :aria-label="`Status ${paket.name}`"
-                        @change="
-                          ubahStatus(
-                            paket,
-                            $event.target.checked,
-                          )
-                        "
-                      />
-                    </div>
+                    <ToggleStatus
+                      :aktif="paket.status === 'AKTIF'"
+                      :disabled="
+                        statusDiproses === paket.id
+                      "
+                      :label="`Status ${paket.name}`"
+                      @ubah="ubahStatus(paket, $event)"
+                    />
                     {{ labelStatus(paket.status) }}
                   </div>
                 </td>
                 <td data-label="Aksi">
-                  <button
-                    type="button"
-                    @click="openEditModal(paket)"
-                    class="flex max-w-fit cursor-pointer items-center gap-1 rounded-2xl border border-gray-700 bg-white px-2 py-1 text-xs text-black"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      fill="none"
-                      viewBox="0 0 24 24"
-                      stroke-width="1.5"
-                      stroke="currentColor"
-                      class="size-4"
-                      aria-hidden="true"
-                    >
-                      <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125"
-                      />
-                    </svg>
-
-                    <span class="">Edit</span>
-                  </button>
+                  <TombolEdit @click="bukaModal(paket)" />
                 </td>
               </tr>
             </template>
@@ -234,135 +166,89 @@
 
     <BaseModal
       v-model:isOpen="isModalOpen"
-      :title="
-        modalMode === 'add' ? 'Tambah Paket' : 'Edit Paket'
-      "
+      :title="modeEdit ? 'Edit Paket' : 'Tambah Paket'"
     >
       <form
         action=""
         method="post"
+        class="flex flex-col gap-4"
         @submit.prevent="handleSubmit"
       >
-        <div
-          v-if="errorMessage"
-          role="alert"
-          class="mb-4 p-3 bg-red-100 text-red-600 border border-red-200 rounded-xl text-sm font-semibold text-center"
-        >
-          {{ errorMessage }}
-        </div>
+        <PesanGalat :pesan="errorMessage" />
 
-        <div class="flex flex-col gap-2 w-full mb-4">
-          <label for="paket">Nama Paket:</label>
-          <input
-            class="border-2 rounded-2xl border-[#2F523E] w-full p-2 outline-none focus:border-[#183b28]"
-            type="text"
-            id="paket"
-            name="paket"
-            maxlength="100"
-            v-model="formData.name"
+        <FormField
+          id="paket"
+          label="Nama Paket:"
+          name="paket"
+          maxlength="100"
+          v-model="formData.name"
+        />
+
+        <FormField
+          id="label-paket"
+          label="Label (tagline kartu):"
+          name="label"
+          maxlength="50"
+          placeholder="Untuk Kafe & Toko"
+          v-model="formData.label"
+        />
+
+        <FormField
+          id="deskripsi"
+          label="Deskripsi:"
+          tipe="textarea"
+          name="deskripsi"
+          class="min-h-24"
+          v-model="formData.description"
+        />
+
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField
+            id="harga"
+            label="Harga (Rp):"
+            tipe="number"
+            name="harga"
+            min="0"
+            step="1000"
+            v-model="formData.harga"
+          />
+          <FormField
+            id="satuan"
+            label="Satuan:"
+            name="satuan"
+            maxlength="10"
+            placeholder="/ bulan"
+            v-model="formData.satuan"
           />
         </div>
 
-        <div class="flex flex-col gap-2 w-full mb-4">
-          <label for="label-paket">
-            Label (tagline kartu):
-          </label>
-          <input
-            class="border-2 rounded-2xl border-[#2F523E] w-full p-2 outline-none focus:border-[#183b28]"
-            type="text"
-            id="label-paket"
-            name="label"
-            maxlength="50"
-            placeholder="Untuk Kafe & Toko"
-            v-model="formData.label"
-          />
-        </div>
+        <FormField
+          id="ikon"
+          label="Ikon:"
+          tipe="select"
+          name="ikon"
+          :opsi="IKON_PAKET"
+          v-model="formData.ikon"
+        />
 
-        <div class="flex flex-col gap-2 w-full mb-4">
-          <label for="deskripsi">Deskripsi:</label>
-          <textarea
-            class="border-2 rounded-2xl border-[#2F523E] w-full p-2 min-h-24 outline-none focus:border-[#183b28]"
-            id="deskripsi"
-            name="deskripsi"
-            v-model="formData.description"
-          ></textarea>
-        </div>
+        <FormField
+          id="fitur"
+          label="Fitur (satu baris satu fitur, maks. 8):"
+          tipe="textarea"
+          name="fitur"
+          class="min-h-28"
+          placeholder="**1 akun Admin** untuk outlet"
+          petunjuk="Apit teks dengan ** agar tebal, contoh **Cetak tanpa batas**."
+          v-model="formData.fiturTeks"
+        />
 
-        <div
-          class="mb-4 grid w-full grid-cols-1 gap-4 sm:grid-cols-2"
-        >
-          <div class="flex flex-col gap-2">
-            <label for="harga">Harga (Rp):</label>
-            <input
-              class="border-2 rounded-2xl border-[#2F523E] w-full p-2 outline-none focus:border-[#183b28]"
-              type="number"
-              id="harga"
-              name="harga"
-              min="0"
-              step="1000"
-              v-model.number="formData.harga"
-            />
-          </div>
-          <div class="flex flex-col gap-2">
-            <label for="satuan">Satuan:</label>
-            <input
-              class="border-2 rounded-2xl border-[#2F523E] w-full p-2 outline-none focus:border-[#183b28]"
-              type="text"
-              id="satuan"
-              name="satuan"
-              maxlength="10"
-              placeholder="/ bulan"
-              v-model="formData.satuan"
-            />
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-2 w-full mb-4">
-          <label for="ikon">Ikon:</label>
-          <select
-            class="border-2 rounded-2xl border-[#2F523E] w-full p-2 outline-none focus:border-[#183b28]"
-            id="ikon"
-            name="ikon"
-            v-model="formData.ikon"
-          >
-            <option
-              v-for="ikon in IKON_PAKET"
-              :key="ikon"
-              :value="ikon"
-            >
-              {{ ikon }}
-            </option>
-          </select>
-        </div>
-
-        <div class="flex flex-col gap-2 w-full mb-4">
-          <label for="fitur">
-            Fitur (satu baris satu fitur, maks. 8):
-          </label>
-          <textarea
-            class="border-2 rounded-2xl border-[#2F523E] w-full p-2 min-h-28 outline-none focus:border-[#183b28]"
-            id="fitur"
-            name="fitur"
-            placeholder="**1 akun Admin** untuk outlet"
-            v-model="formData.fiturTeks"
-          ></textarea>
-          <p class="text-xs text-gray-500">
-            Apit teks dengan ** agar tebal, contoh **Cetak
-            tanpa batas**.
-          </p>
-        </div>
-
-        <div class="flex flex-col gap-2 w-full mb-4">
-          <label for="catatan">Catatan:</label>
-          <input
-            class="border-2 rounded-2xl border-[#2F523E] w-full p-2 outline-none focus:border-[#183b28]"
-            type="text"
-            id="catatan"
-            name="catatan"
-            placeholder="Kontrak minimal 3 bulan"
-            v-model="formData.catatan"
-          />
-        </div>
+        <FormField
+          id="catatan"
+          label="Catatan:"
+          name="catatan"
+          placeholder="Kontrak minimal 3 bulan"
+          v-model="formData.catatan"
+        />
 
         <label
           class="flex items-center gap-2"
@@ -380,24 +266,29 @@
       </form>
 
       <template #footer>
-        <button
-          class="cursor-pointer bg-[#2F523E] text-white min-w-28 p-2 rounded-2xl disabled:cursor-not-allowed disabled:opacity-50"
-          type="button"
+        <TombolPrimer
+          class="min-w-28"
           :disabled="sedangMenyimpan"
           @click="handleSubmit"
         >
           {{ sedangMenyimpan ? 'Menyimpan...' : 'Simpan' }}
-        </button>
+        </TombolPrimer>
       </template>
     </BaseModal>
   </div>
 </template>
 
 <script setup>
-import '@/assets/role/style.css'
-import { ref, reactive, onMounted } from 'vue'
-import SkeletonBox from '@/components/common/SkeletonBox.vue'
+import { computed, reactive, ref } from 'vue'
 import BaseModal from '@/components/BaseModal.vue'
+import SkeletonBox from '@/components/common/SkeletonBox.vue'
+import PesanGalat from '@/components/common/PesanGalat.vue'
+import ToggleStatus from '@/components/common/ToggleStatus.vue'
+import FormField from '@/components/common/Form/FormField.vue'
+import TombolEdit from '@/components/common/button/TombolEdit.vue'
+import TombolPrimer from '@/components/common/button/TombolPrimer.vue'
+import { useFormSubmit } from '@/utils/useFormSubmit.js'
+import { useMuatApi } from '@/utils/useMuatApi.js'
 import {
   IKON_PAKET,
   createPackage,
@@ -407,18 +298,69 @@ import {
 } from '@/utils/packagesApi.js'
 
 const MAX_PAKET = 3
+const PESAN_PENUH = `Maksimal ${MAX_PAKET} paket tercapai.`
 
-const pakets = ref([])
-const isLoading = ref(false)
-const loadError = ref('')
+const KOLOM = [
+  {
+    judul: 'NO',
+    label: 'No',
+    skeleton: 'h-4 w-6 rounded-full',
+  },
+  {
+    judul: 'NAMA PAKET',
+    label: 'Nama Paket',
+    skeleton: 'h-4 w-28 rounded-full',
+  },
+  {
+    judul: 'DESKRIPSI',
+    label: 'Deskripsi',
+    skeleton: 'h-4 w-48 max-w-full rounded-full',
+  },
+  {
+    judul: 'HARGA',
+    label: 'Harga',
+    skeleton: 'h-4 w-20 rounded-full',
+  },
+  {
+    judul: 'STATUS PAKET',
+    label: 'Status',
+    skeleton: 'h-6 w-24 rounded-full',
+  },
+  {
+    judul: 'AKSI',
+    label: 'Aksi',
+    skeleton: 'h-7 w-16 rounded-2xl',
+  },
+]
+
+const {
+  data: pakets,
+  loading: isLoading,
+  error: loadError,
+  muat: muatPaket,
+} = useMuatApi(async () => {
+  const hasil = await fetchManagePackages()
+  return hasil?.data ?? []
+}, 'Data paket gagal dimuat.')
+
+const {
+  loading: sedangMenyimpan,
+  errorMessage,
+  submit,
+} = useFormSubmit()
+
+const penuh = computed(
+  () => pakets.value.length >= MAX_PAKET,
+)
+
 const statusError = ref('')
 const statusDiproses = ref(null)
 
 const isModalOpen = ref(false)
-const modalMode = ref('add')
 const selectedPaketId = ref(null)
-const errorMessage = ref('')
-const sedangMenyimpan = ref(false)
+const modeEdit = computed(
+  () => selectedPaketId.value !== null,
+)
 
 const formKosong = () => ({
   name: '',
@@ -433,22 +375,6 @@ const formKosong = () => ({
 })
 
 const formData = reactive(formKosong())
-
-async function muatPaket() {
-  isLoading.value = true
-  loadError.value = ''
-  try {
-    const hasil = await fetchManagePackages()
-    pakets.value = hasil?.data ?? []
-  } catch (err) {
-    loadError.value =
-      err?.message || 'Data paket gagal dimuat.'
-  } finally {
-    isLoading.value = false
-  }
-}
-
-onMounted(muatPaket)
 
 function labelStatus(status) {
   return status === 'AKTIF' ? 'Aktif' : 'Non Aktif'
@@ -475,21 +401,9 @@ function isiForm(paket) {
   })
 }
 
-const openAddModal = () => {
-  if (pakets.value.length >= MAX_PAKET) {
-    errorMessage.value = 'Maksimal 3 paket tercapai.'
-    return
-  }
-  modalMode.value = 'add'
-  selectedPaketId.value = null
-  isiForm(null)
-  errorMessage.value = ''
-  isModalOpen.value = true
-}
-
-const openEditModal = (paket) => {
-  modalMode.value = 'edit'
-  selectedPaketId.value = paket.id
+function bukaModal(paket = null) {
+  if (!paket && penuh.value) return
+  selectedPaketId.value = paket?.id ?? null
   isiForm(paket)
   errorMessage.value = ''
   isModalOpen.value = true
@@ -517,16 +431,12 @@ function bentukPayload() {
   }
 }
 
-async function handleSubmit() {
-  if (sedangMenyimpan.value) return
-
+function cekForm() {
   if (
     formData.name.trim() === '' ||
     formData.description.trim() === ''
   ) {
-    errorMessage.value =
-      'Nama dan deskripsi tidak boleh kosong.'
-    return
+    return 'Nama dan deskripsi tidak boleh kosong.'
   }
 
   const harga = Number(formData.harga)
@@ -535,36 +445,33 @@ async function handleSubmit() {
     !Number.isInteger(harga) ||
     harga < 0
   ) {
-    errorMessage.value =
-      'Harga harus berupa bilangan bulat dan tidak boleh kurang dari 0.'
+    return 'Harga harus berupa bilangan bulat dan tidak boleh kurang dari 0.'
+  }
+
+  if (!modeEdit.value && penuh.value) return PESAN_PENUH
+
+  return ''
+}
+
+async function handleSubmit() {
+  if (sedangMenyimpan.value) return
+
+  const galat = cekForm()
+  if (galat) {
+    errorMessage.value = galat
     return
   }
 
-  if (
-    modalMode.value === 'add' &&
-    pakets.value.length >= MAX_PAKET
-  ) {
-    errorMessage.value = 'Maksimal 3 paket tercapai.'
-    return
-  }
-
-  sedangMenyimpan.value = true
-  errorMessage.value = ''
-  try {
+  await submit(async () => {
     const payload = bentukPayload()
-    if (modalMode.value === 'add') {
-      await createPackage(payload)
-    } else {
+    if (modeEdit.value) {
       await updatePackage(selectedPaketId.value, payload)
+    } else {
+      await createPackage(payload)
     }
     isModalOpen.value = false
     await muatPaket()
-  } catch (err) {
-    errorMessage.value =
-      err?.message || 'Paket gagal disimpan.'
-  } finally {
-    sedangMenyimpan.value = false
-  }
+  })
 }
 
 async function ubahStatus(paket, aktif) {

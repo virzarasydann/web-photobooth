@@ -1,30 +1,18 @@
-import { ref, onMounted } from 'vue'
 import { fetchPackages } from './packagesApi.js'
+import { useMuatApi } from './useMuatApi.js'
 
 export function usePaketAktif() {
-  const paket = ref([])
-  const loading = ref(true)
-  const error = ref('')
-
-  async function muat() {
-    loading.value = true
-    error.value = ''
-
-    try {
-      const hasil = await fetchPackages()
-      paket.value = [...(hasil?.data ?? [])].sort(
-        (a, b) => a.harga - b.harga,
-      )
-    } catch (err) {
-      error.value =
-        err?.message ||
-        'Data paket gagal dimuat. Periksa koneksi lalu coba lagi.'
-    } finally {
-      loading.value = false
-    }
-  }
-
-  onMounted(muat)
+  const {
+    data: paket,
+    loading,
+    error,
+    muat,
+  } = useMuatApi(async () => {
+    const hasil = await fetchPackages()
+    return [...(hasil?.data ?? [])].sort(
+      (a, b) => a.harga - b.harga,
+    )
+  }, 'Data paket gagal dimuat. Periksa koneksi lalu coba lagi.')
 
   return { paket, loading, error, muat }
 }

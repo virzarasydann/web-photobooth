@@ -25,8 +25,18 @@ defineProps({
       <path
         d="M12 3a9 9 0 1 0 0 18c1 0 1.7-.8 1.7-1.7 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.1 0-1 .8-1.7 1.7-1.7H16a5 5 0 0 0 5-5c0-3.9-4-7.3-9-7.3Z"
       />
-      <circle cx="7.5" cy="11.5" r="1" fill="currentColor" />
-      <circle cx="10.5" cy="7.5" r="1" fill="currentColor" />
+      <circle
+        cx="7.5"
+        cy="11.5"
+        r="1"
+        fill="currentColor"
+      />
+      <circle
+        cx="10.5"
+        cy="7.5"
+        r="1"
+        fill="currentColor"
+      />
       <circle cx="15" cy="8" r="1" fill="currentColor" />
     </template>
 
@@ -126,6 +136,12 @@ defineProps({
       />
       <path
         d="M8.625 11.25h.008v.008h-.008v-.008Zm3.375 0h.008v.008H12v-.008Zm3.375 0h.008v.008h-.008v-.008Z"
+      />
+    </template>
+
+    <template v-else-if="nama === 'pensil'">
+      <path
+        d="m16.862 4.487 1.687-1.688a1.875 1.875 0 1 1 2.652 2.652L6.832 19.82a4.5 4.5 0 0 1-1.897 1.13l-2.685.8.8-2.685a4.5 4.5 0 0 1 1.13-1.897L16.863 4.487Zm0 0L19.5 7.125"
       />
     </template>
   </svg>
