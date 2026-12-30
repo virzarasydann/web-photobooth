@@ -1,9 +1,6 @@
 <script setup>
 import { computed } from 'vue'
 
-// Tombol standar Editor.
-// variasi: garis | pucat | emas | bahaya
-// ukuran : besar | sedang | kecil
 const props = defineProps({
   variasi: {
     type: String,

@@ -63,7 +63,6 @@
               </tr>
             </thead>
             <tbody class="bg-white">
-              <!-- skeleton: 3 baris tiruan selama data dimuat -->
               <template v-if="isLoading">
                 <tr
                   v-for="n in 3"
@@ -98,7 +97,6 @@
                 </tr>
               </template>
 
-              <!-- eror state -->
               <tr v-else-if="loadError" role="alert">
                 <td
                   colspan="5"
@@ -115,7 +113,6 @@
                 </td>
               </tr>
 
-              <!-- data kosong -->
               <tr v-else-if="pakets.length === 0">
                 <td
                   colspan="5"
@@ -125,7 +122,6 @@
                 </td>
               </tr>
 
-              <!-- data paket -->
               <template v-else>
                 <tr
                   v-for="(paket, index) in pakets"
@@ -264,10 +260,8 @@ import BaseModal from '@/components/BaseModal.vue'
 
 const MAX_PAKET = 3
 
-// data dari FetchJSON masuk ke dataPaket (v-model di atas)
 const dataPaket = ref(null)
 
-// isi tabel setelah data selesai dimuat
 const pakets = ref([])
 watch(dataPaket, (isi) => {
   pakets.value = isi
@@ -371,9 +365,6 @@ th {
   font-weight: bold;
 }
 
-/* Layar di bawah 1024px: tabel berubah jadi kartu,
-   satu kartu untuk satu paket. Nama kolomnya diambil
-   dari atribut data-label di setiap <td>. */
 @media (max-width: 1023px) {
   thead {
     display: none;
@@ -408,7 +399,6 @@ th {
     color: #6b7280;
     text-transform: uppercase;
   }
-  /* baris "memuat", "error", dan "kosong" tidak punya label */
   td[colspan] {
     display: block;
     text-align: center;

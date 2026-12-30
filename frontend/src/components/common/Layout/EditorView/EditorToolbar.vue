@@ -16,14 +16,11 @@ const emit = defineEmits([
   'simpan',
 ])
 
-// Dua tombol tambah slot dibuat dari satu daftar
 const daftarBentuk = [
   { nilai: 'kotak', label: 'Kotak' },
   { nilai: 'bulat', label: 'Bulat' },
 ]
 
-// File dikirim ke atas, lalu nilai input dikosongkan
-// supaya file yang sama bisa dipilih lagi
 const handleFile = (e) => {
   const file = e.target.files[0]
   e.target.value = ''
@@ -95,7 +92,6 @@ const handleFile = (e) => {
     <div
       class="ml-auto flex items-center gap-2 max-md:ml-0 max-md:grid max-md:grid-cols-1 max-md:border-t-2 max-md:border-[#153A2B]/15 max-md:pt-3"
     >
-      <!-- Cadangan: unduh JSON lalu pasang manual -->
       <TombolEditor
         variasi="pucat"
         :disabled="!adaSlot || !dataSiap"
@@ -104,7 +100,6 @@ const handleFile = (e) => {
         Unduh JSON
       </TombolEditor>
 
-      <!-- Simpan otomatis ke folder proyek -->
       <TombolEditor
         variasi="emas"
         class="max-md:order-first"

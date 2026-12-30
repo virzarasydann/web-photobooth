@@ -1,8 +1,6 @@
 import router from '@/router'
 import { getToken, removeToken } from './authToken.js'
 
-// Semua request ke backend lewat file ini: header Authorization,
-// parsing JSON, dan pesan error ditangani di satu tempat.
 export const API_BASE_URL =
   import.meta.env?.VITE_API_BASE_URL ||
   'http://localhost:3000'
@@ -28,8 +26,6 @@ export class ApiError extends Error {
   }
 }
 
-// Backend NestJS mengirim { message: string | string[] }.
-// Pesan validasi berupa array digabung jadi satu kalimat.
 function getErrorMessage(data, status) {
   const message = data?.message
   if (Array.isArray(message)) return message.join('. ')
@@ -45,7 +41,6 @@ function handleSessionExpired() {
   })
 }
 
-// auth: false untuk endpoint publik (login, register).
 export async function apiRequest(
   path,
   { method = 'GET', body, auth = true, headers } = {},
@@ -66,7 +61,6 @@ export async function apiRequest(
   if (token) {
     options.headers.Authorization = `Bearer ${token}`
   }
-  // Body hanya dikirim kalau ada (request GET tidak boleh punya body)
   if (body !== undefined && body !== null) {
     options.body = isFormData ? body : JSON.stringify(body)
   }
@@ -84,7 +78,6 @@ export async function apiRequest(
   const data = await response.json().catch(() => null)
 
   if (!response.ok) {
-    // Token ditolak backend (kedaluwarsa/tidak valid) → keluar otomatis
     if (response.status === 401 && token) {
       handleSessionExpired()
     }

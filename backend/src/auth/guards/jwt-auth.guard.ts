@@ -10,7 +10,6 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator.js';
 import { IS_OPTIONAL_PUBLIC_KEY } from '../decorators/optional-public.decorator.js';
 import { hasAuthorizationHeader } from './optional-jwt-auth.guard.js';
 
-// Dipasang global di AuthModule: semua endpoint wajib token,
 // kecuali @Public() (tanpa cek token) atau @OptionalPublic() (cek token jika dikirim).
 @Injectable()
 export class JwtAuthGuard extends AuthGuard('jwt') {
@@ -45,7 +44,6 @@ export class JwtAuthGuard extends AuthGuard('jwt') {
     return super.canActivate(context);
   }
 
-  // Token tidak ada, salah, atau kedaluwarsa → 401 dengan pesan yang jelas.
   handleRequest<TUser>(error: unknown, user: TUser | false): TUser {
     if (error || !user) {
       throw new UnauthorizedException(

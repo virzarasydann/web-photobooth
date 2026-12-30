@@ -28,7 +28,6 @@ export class RolesService {
     return role;
   }
 
-  // Dipakai untuk mencari role berdasarkan nama, misalnya role default "User".
   async findByName(name: string): Promise<Role | null> {
     return this.prisma.db.orm.public.Roles.where({ name }).first();
   }

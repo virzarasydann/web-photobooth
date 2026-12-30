@@ -56,15 +56,12 @@ export class UsersService {
     return omitPassword(user);
   }
 
-  // Hanya untuk proses login: hasilnya MASIH berisi password (hash)
-  // supaya bisa dicocokkan. Jangan dikirim langsung ke response.
   async findByEmailWithRole(email: string) {
     return this.prisma.db.orm.public.Users.where({ email })
       .include('roles')
       .first();
   }
 
-  // Data user beserta role-nya, dipakai /auth/me.
   async findOneWithRole(id: string) {
     const user = await this.prisma.db.orm.public.Users.where({ id })
       .include('roles')
@@ -84,7 +81,6 @@ export class UsersService {
       await this.ensureEmailAvailable(updateUserDto.email, id);
     }
 
-    // Dipakai superadmin untuk menaikkan member menjadi admin
     if (updateUserDto.idRole) {
       updateUserDto.idRole = await this.resolveRoleId(updateUserDto.idRole);
     }
@@ -117,7 +113,6 @@ export class UsersService {
     return { message: `User berhasil dihapus` };
   }
 
-  // Tolak dengan 409 kalau email sudah dipakai user lain.
   private async ensureEmailAvailable(email: string, exceptUserId?: string) {
     const existingUser = await this.prisma.db.orm.public.Users.where({
       email,
@@ -128,8 +123,6 @@ export class UsersService {
     }
   }
 
-  // Tanpa idRole → role default (member).
-  // Dengan idRole → role harus ada dan hanya boleh Admin atau User.
   private async resolveRoleId(idRole?: string): Promise<string> {
     if (!idRole) {
       const defaultRole = await this.rolesService.findByName(DEFAULT_ROLE);

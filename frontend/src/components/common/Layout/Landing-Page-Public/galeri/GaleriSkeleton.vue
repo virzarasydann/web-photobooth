@@ -6,7 +6,6 @@ import SkeletonBox from '@/components/common/SkeletonBox.vue'
   <div role="status" aria-busy="true">
     <span class="sr-only">Memuat data...</span>
 
-    <!-- Judul dan tombol tab -->
     <div
       class="mb-8 flex flex-col gap-6 md:flex-row md:items-end md:justify-between"
     >
@@ -27,7 +26,6 @@ import SkeletonBox from '@/components/common/SkeletonBox.vue'
       </div>
     </div>
 
-    <!-- 4 kartu frame -->
     <div
       class="grid grid-cols-1 gap-5 sm:grid-cols-2 min-[62rem]:grid-cols-4"
     >

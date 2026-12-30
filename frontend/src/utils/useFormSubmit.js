@@ -1,7 +1,5 @@
 import { ref } from 'vue'
 
-// State loading & error untuk form yang memanggil API.
-// Dipakai halaman login dan register.
 export function useFormSubmit() {
   const loading = ref(false)
   const errorMessage = ref('')

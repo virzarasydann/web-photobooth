@@ -385,8 +385,8 @@ const qrIsLocalhost = computed(() => isLocalhostShareUrl(qrShareUrl.value))
 let stage = null
 let layer = null
 let resizeObserver = null
-let renderId = 0 // penanda render terbaru
-let skalaSekarang = 1 // skala tampilan, dipakai saat unduh/cetak
+let renderId = 0
+let skalaSekarang = 1
 let nativeTemplateWidth = 0
 let nativeTemplateHeight = 0
 let uploadGeneration = 0
@@ -470,10 +470,6 @@ const hitungCrop = (image, targetWidth, targetHeight) => {
   }
 }
 
-// Template lama (atau template yang belum punya slotsConfig)
-// tidak punya posisi slot. Untuk itu slot disusun otomatis:
-//  - gambar cukup lebar  -> 2 kolom (contoh 2x2 atau 2x3)
-//  - gambar sempit       -> 1 kolom ke bawah (strip klasik)
 const buatSlotOtomatis = (jumlah, lebar, tinggi) => {
   const kolom =
     lebar / tinggi >= 0.65 && jumlah >= 4 ? 2 : 1
@@ -503,7 +499,6 @@ const buatSlotOtomatis = (jumlah, lebar, tinggi) => {
   return hasil
 }
 
-// Ambil daftar slot: pakai slotsConfig kalau ada, kalau tidak buat otomatis
 const ambilDaftarSlot = (tmpl, lebar, tinggi) => {
   if (
     Array.isArray(tmpl.slotsConfig) &&
@@ -532,7 +527,6 @@ const renderCanvas = async () => {
     }
     return
   }
-  // Kalau sudah ada render yang lebih baru, hentikan yang ini
   if (myRenderId !== renderId) return
 
   const nativeWidth = bgImgObj.naturalWidth || bgImgObj.width || 320
@@ -675,7 +669,6 @@ const renderCanvas = async () => {
         })
 
         if (bulat) {
-          // Slot bulat: foto dipotong membentuk lingkaran
           const grup = new Konva.Group({
             clipFunc: (ctx) => {
               ctx.arc(
@@ -701,7 +694,6 @@ const renderCanvas = async () => {
         )
       }
     } else {
-      // Slot kosong: kotak atau lingkaran putus-putus
       const penanda = bulat
         ? new Konva.Circle({
             x: tengahX,

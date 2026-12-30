@@ -1,6 +1,4 @@
 <script setup>
-// Pesan umum form auth (error dari server, info, atau sukses).
-// Ruangnya selalu disediakan supaya tata letak tidak bergeser.
 defineProps({
   message: { type: String, default: '' },
   variant: {

@@ -1,11 +1,4 @@
-// Fungsi bantu Editor yang tidak berhubungan dengan tampilan:
-// menyusun data template, unduh JSON, dan simpan ke folder proyek.
-
-// Susun data satu template baru dari yang sedang diedit.
-// daftarLama = template yang sudah ada (untuk menentukan id baru)
-// isi = { nama, deskripsi, namaGambar, slots }
 export function buatTemplateBaru(daftarLama, isi) {
-  // Cari id paling besar di template lama, id baru = id terbesar + 1
   let idTerbesar = 0
   for (const item of daftarLama) {
     if (item.id > idTerbesar) idTerbesar = item.id
@@ -29,7 +22,6 @@ export function buatTemplateBaru(daftarLama, isi) {
   }
 }
 
-// Unduh data sebagai file JSON (cadangan kalau simpan langsung tidak bisa)
 export function unduhJson(data, namaFile) {
   const dataStr =
     'data:text/json;charset=utf-8,' +
@@ -43,17 +35,11 @@ export function unduhJson(data, namaFile) {
   link.remove()
 }
 
-// Simpan langsung ke folder proyek (Chrome / Edge)
-//   - gambar -> public/template/
-//   - data   -> public/DataSource/template-photo.json
-// folderProyek = folder frontend yang dipilih lewat showDirectoryPicker
-// Hasilnya: data template baru yang sudah tersimpan
 export async function simpanKeProyek(
   folderProyek,
   fileGambar,
   isi,
 ) {
-  // Masuk ke folder-folder tujuan
   const folderPublic =
     await folderProyek.getDirectoryHandle('public')
   const folderData =
@@ -66,20 +52,16 @@ export async function simpanKeProyek(
       create: true,
     })
 
-  // Baca isi JSON yang sekarang
   const fileLama = await fileJson.getFile()
   const daftar = JSON.parse(await fileLama.text())
 
-  // Kalau nama gambar sudah dipakai, tambahkan angka supaya tidak menimpa
   let namaGambar = fileGambar.name
-  try {
-    await folderTemplate.getFileHandle(namaGambar)
-    namaGambar = Date.now() + '-' + namaGambar
-  } catch {
-    // belum ada file dengan nama itu, aman dipakai
-  }
+  const sudahAda = await folderTemplate
+    .getFileHandle(namaGambar)
+    .then(() => true)
+    .catch(() => false)
+  if (sudahAda) namaGambar = Date.now() + '-' + namaGambar
 
-  // Simpan gambar
   const fileGambarBaru = await folderTemplate.getFileHandle(
     namaGambar,
     { create: true },
@@ -88,7 +70,6 @@ export async function simpanKeProyek(
   await tulisGambar.write(fileGambar)
   await tulisGambar.close()
 
-  // Tambahkan template baru ke JSON, lalu simpan
   const templateBaru = buatTemplateBaru(daftar, {
     ...isi,
     namaGambar: namaGambar,

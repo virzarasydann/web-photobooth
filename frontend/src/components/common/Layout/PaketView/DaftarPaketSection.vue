@@ -7,10 +7,6 @@ import KategoriPaketView from './KategoriPaketView.vue'
 import PaketCardView from './PaketCardView.vue'
 import DaftarPaketSkeleton from './DaftarPaketSkeleton.vue'
 
-// Section ini memakai dua file JSON:
-// 1. paket-halaman.json : judul, deskripsi, dan kategori
-// 2. deskripsi-paket.json : isi kartu (file yang sama
-//    dengan yang diedit admin di Manajemen Paket)
 const {
   data: dataHalaman,
   loading: memuatHalaman,
@@ -25,7 +21,6 @@ const {
   muat: muatPaket,
 } = useAmbilData('/DataSource/paket/deskripsi-paket.json')
 
-// skeleton tampil selama salah satu masih dimuat
 const loading = computed(
   () => memuatHalaman.value || memuatPaket.value,
 )
@@ -34,7 +29,6 @@ const error = computed(
 )
 const kosong = computed(() => !dataPaket.value?.length)
 
-// tombol "Coba lagi" memuat ulang keduanya
 function muatUlang() {
   muatHalaman()
   muatPaket()

@@ -13,7 +13,6 @@
           to="/landing-v2"
           class="flex flex-col items-center gap-1 rounded-[50rem] px-3 py-1.5 text-[#153A2B] no-underline [&.router-link-exact-active]:bg-[#D8E1E3]"
         >
-          <!-- Ikon rumah -->
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
@@ -41,7 +40,6 @@
           to="/photobooth/guest"
           class="flex flex-col items-center gap-1 rounded-[50rem] px-3 py-1.5 text-[#153A2B] no-underline [&.router-link-exact-active]:bg-[#D8E1E3]"
         >
-          <!-- Ikon kamera -->
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
@@ -69,7 +67,6 @@
           to="/login"
           class="flex flex-col items-center gap-1 rounded-[50rem] px-3 py-1.5 text-[#153A2B] no-underline [&.router-link-exact-active]:bg-[#D8E1E3]"
         >
-          <!-- Ikon masuk -->
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"
@@ -98,7 +95,6 @@
           to="/register"
           class="flex flex-col items-center gap-1 rounded-[50rem] px-3 py-1.5 text-[#153A2B] no-underline [&.router-link-exact-active]:bg-[#D8E1E3]"
         >
-          <!-- Ikon orang +-->
           <svg
             xmlns="http://www.w3.org/2000/svg"
             viewBox="0 0 24 24"

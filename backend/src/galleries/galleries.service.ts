@@ -169,7 +169,6 @@ export class GalleriesService {
 
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  // Pemilik foto selalu diambil dari token (userId), bukan dari body request.
   async create(
     createGalleryDto: CreateGalleryDto,
     userId: string,
@@ -194,7 +193,6 @@ export class GalleriesService {
       const template = await this.prisma.db.orm.public.Templates.whereUnique({
         id: input.idTemplates,
       }).first();
-      // Template yang sudah di-soft delete tidak boleh dipakai untuk foto baru.
       if (!template || template.isDeleted) {
         throw new NotFoundException('Template tidak ditemukan');
       }
@@ -721,7 +719,6 @@ export class GalleriesService {
     return gallery;
   }
 
-  // Setiap user (termasuk admin & superadmin) hanya melihat fotonya sendiri.
   async findAll(userId: string): Promise<Gallery[]> {
     return this.prisma.db.orm.public.Galleries.where({
       idUsers: userId,
@@ -739,7 +736,6 @@ export class GalleriesService {
     userId: string,
   ): Promise<Gallery> {
     await this.findOwnedGallery(id, userId);
-    // Pemilik foto tidak boleh dipindah ke user lain lewat body
     updateGalleryDto.idUsers = userId;
 
     const updated = await this.prisma.db.orm.public.Galleries.where({
@@ -775,7 +771,6 @@ export class GalleriesService {
     return deleted;
   }
 
-  // Cari foto, lalu pastikan foto itu milik user yang sedang login.
   private async findOwnedGallery(id: string, userId: string): Promise<Gallery> {
     const gallery = await this.prisma.db.orm.public.Galleries.where({
       id,

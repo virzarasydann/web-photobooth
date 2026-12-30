@@ -1,8 +1,5 @@
 import { ref, onMounted } from 'vue'
 
-// Mengambil data JSON dari folder public.
-// Semua section memakai fungsi ini, jadi fetch cukup
-// ditulis satu kali di sini.
 export function useAmbilData(url) {
   const data = ref(null)
   const loading = ref(true)

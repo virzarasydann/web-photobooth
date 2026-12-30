@@ -10,20 +10,15 @@ defineProps({
 
 const emit = defineEmits(['tutup'])
 
-// Ukuran asli gambar, dipakai untuk menghitung posisi kotak slot
 const lebarAsli = ref(0)
 const tinggiAsli = ref(0)
 const gambarGagal = ref(false)
 
-// Setelah gambar tampil, ambil ukuran aslinya
-// supaya posisi kotak slot bisa dihitung dengan benar
 const gambarSelesaiDimuat = (e) => {
   lebarAsli.value = e.target.naturalWidth
   tinggiAsli.value = e.target.naturalHeight
 }
 
-// Fokus pindah ke tombol Tutup saat popup terbuka,
-// dan kembali ke tombol Preview saat popup ditutup
 const tombolTutup = ref(null)
 let elemenSebelumnya = null
 
@@ -43,7 +38,6 @@ onBeforeUnmount(() => {
     @click.self="emit('tutup')"
     @keydown.esc="emit('tutup')"
   >
-    <!-- Hanya ada satu tombol di sini, jadi Tab tidak boleh keluar popup -->
     <div
       role="dialog"
       aria-modal="true"
@@ -72,7 +66,6 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <!-- Gambar template, kotak slot ditumpuk di atasnya -->
       <div class="relative mx-auto w-fit">
         <img
           :src="item.backgroundUrl"

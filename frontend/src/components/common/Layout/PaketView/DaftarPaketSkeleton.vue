@@ -6,7 +6,6 @@ import SkeletonBox from '@/components/common/SkeletonBox.vue'
   <div role="status" aria-busy="true">
     <span class="sr-only">Memuat data...</span>
 
-    <!-- Judul halaman -->
     <div
       class="mx-auto flex max-w-[42rem] flex-col items-center gap-3"
     >
@@ -16,12 +15,10 @@ import SkeletonBox from '@/components/common/SkeletonBox.vue'
       <SkeletonBox class="h-4 w-4/5 rounded-full" />
     </div>
 
-    <!-- Tombol kategori -->
     <div class="mt-8 flex justify-center">
       <SkeletonBox class="h-[3.25rem] w-56 rounded-full" />
     </div>
 
-    <!-- 3 kartu paket -->
     <div
       class="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3 md:items-stretch"
     >

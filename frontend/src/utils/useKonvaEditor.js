@@ -1,24 +1,16 @@
 import { ref, onUnmounted } from 'vue'
 import Konva from 'konva'
 
-// Semua urusan canvas Konva (stage, slot, transformer)
-// dikumpulkan di sini supaya EditorView tidak penuh kode.
-// idKanvas = id elemen tempat canvas digambar
 export function useKonvaEditor(idKanvas) {
-  // Data yang dibaca oleh tampilan
   const gambarSiap = ref(false)
   const slots = ref([])
   const slotTerpilih = ref(null)
 
-  // Objek Konva tidak perlu reaktif
   let stage = null
   let layer = null
   let transformer = null
-  // Menyimpan objek Konva tiap slot, kuncinya adalah id slot
   let daftarNode = {}
 
-  // Baca file gambar jadi objek Image.
-  // Kalau gambar rusak, promise ditolak dengan pesan error.
   const bacaGambar = (file) => {
     return new Promise((resolve, reject) => {
       const url = URL.createObjectURL(file)
@@ -36,15 +28,12 @@ export function useKonvaEditor(idKanvas) {
     })
   }
 
-  // 1. Pilih gambar background, lalu siapkan canvas
   const bukaGambar = async (file) => {
     const gambar = await bacaGambar(file)
     buatStage(gambar)
   }
 
-  // 2. Inisialisasi Canvas Konva
   const buatStage = (bgImg) => {
-    // Bersihkan canvas lama jika ada
     if (stage) stage.destroy()
     slots.value = []
     daftarNode = {}
@@ -53,7 +42,6 @@ export function useKonvaEditor(idKanvas) {
     const width = bgImg.naturalWidth || 600
     const height = bgImg.naturalHeight || 800
 
-    // Buat Stage & Layer
     stage = new Konva.Stage({
       container: idKanvas,
       width: width,
@@ -63,7 +51,6 @@ export function useKonvaEditor(idKanvas) {
     layer = new Konva.Layer()
     stage.add(layer)
 
-    // Tambah Gambar Background
     const bgKonva = new Konva.Image({
       x: 0,
       y: 0,
@@ -73,7 +60,6 @@ export function useKonvaEditor(idKanvas) {
     })
     layer.add(bgKonva)
 
-    // Transformer untuk mengubah ukuran slot
     transformer = new Konva.Transformer({
       rotateEnabled: false,
       keepRatio: false,
@@ -85,7 +71,6 @@ export function useKonvaEditor(idKanvas) {
     })
     layer.add(transformer)
 
-    // Batalkan pilihan saat klik background kosong
     stage.on('click tap', (e) => {
       if (e.target === bgKonva) {
         transformer.nodes([])
@@ -98,14 +83,12 @@ export function useKonvaEditor(idKanvas) {
     layer.batchDraw()
   }
 
-  // 3. Pilih satu slot (dari klik di canvas atau di daftar)
   const pilihSlot = (slotId) => {
     const item = slots.value.find((s) => s.id === slotId)
     const node = daftarNode[slotId]
     if (!item || !node) return
 
     if (item.bentuk === 'bulat') {
-      // Lingkaran: ukuran harus tetap bulat, jadi hanya pojok yang aktif
       transformer.keepRatio(true)
       transformer.enabledAnchors([
         'top-left',
@@ -114,7 +97,6 @@ export function useKonvaEditor(idKanvas) {
         'bottom-right',
       ])
     } else {
-      // Kotak: bebas diubah lebar dan tingginya
       transformer.keepRatio(false)
       transformer.enabledAnchors([
         'top-left',
@@ -133,14 +115,12 @@ export function useKonvaEditor(idKanvas) {
     layer.batchDraw()
   }
 
-  // Salin posisi dan ukuran dari objek Konva ke data Vue
   const updateSlotState = (slotId) => {
     const item = slots.value.find((s) => s.id === slotId)
     const node = daftarNode[slotId]
     if (!item || !node) return
 
     if (item.bentuk === 'bulat') {
-      // Titik tengah diubah menjadi pojok kiri atas
       const radius = node.radius()
       item.x = Math.round(node.x() - radius)
       item.y = Math.round(node.y() - radius)
@@ -154,7 +134,6 @@ export function useKonvaEditor(idKanvas) {
     }
   }
 
-  // 4. Tambah slot baru, bentuknya 'kotak' atau 'bulat'
   const tambahSlot = (bentuk) => {
     if (!layer) return
 
@@ -163,7 +142,6 @@ export function useKonvaEditor(idKanvas) {
     let node = null
 
     if (bentuk === 'bulat') {
-      // Lingkaran: x dan y adalah titik tengahnya
       node = new Konva.Circle({
         x: 130 + geser,
         y: 130 + geser,
@@ -175,7 +153,6 @@ export function useKonvaEditor(idKanvas) {
         draggable: true,
       })
     } else {
-      // Kotak: x dan y adalah pojok kiri atas
       node = new Konva.Rect({
         x: 50 + geser,
         y: 50 + geser,
@@ -189,14 +166,11 @@ export function useKonvaEditor(idKanvas) {
       })
     }
 
-    // Klik atau mulai geser = pilih slot ini
     node.on('click tap', () => pilihSlot(slotId))
     node.on('dragstart', () => pilihSlot(slotId))
 
-    // Selesai digeser: catat posisi barunya
     node.on('dragend', () => updateSlotState(slotId))
 
-    // Selesai diubah ukurannya: catat ukuran barunya
     node.on('transformend', () => {
       if (bentuk === 'bulat') {
         const radiusBaru = node.radius() * node.scaleX()
@@ -207,7 +181,6 @@ export function useKonvaEditor(idKanvas) {
         node.width(Math.round(Math.max(30, lebarBaru)))
         node.height(Math.round(Math.max(30, tinggiBaru)))
       }
-      // Kembalikan skala ke 1 supaya ukuran tersimpan apa adanya
       node.scaleX(1)
       node.scaleY(1)
       updateSlotState(slotId)
@@ -216,7 +189,6 @@ export function useKonvaEditor(idKanvas) {
     layer.add(node)
     daftarNode[slotId] = node
 
-    // Simpan ke data Vue, angka x, y, width, height diisi oleh updateSlotState
     slots.value.push({
       id: slotId,
       bentuk: bentuk,
@@ -229,7 +201,6 @@ export function useKonvaEditor(idKanvas) {
     pilihSlot(slotId)
   }
 
-  // 5. Hapus slot
   const hapusSlot = (index) => {
     const target = slots.value[index]
     if (!target) return
@@ -242,7 +213,6 @@ export function useKonvaEditor(idKanvas) {
     layer.batchDraw()
   }
 
-  // 6. Geser slot yang dipilih lewat keyboard (tombol panah)
   const geserSlotTerpilih = (kiriKanan, atasBawah) => {
     const node = daftarNode[slotTerpilih.value]
     if (!node) return

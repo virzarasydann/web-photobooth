@@ -84,7 +84,6 @@ function removeLocalTemplateFile(backgroundUrl?: string | null) {
 export class TemplatesService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  // Template yang sudah di-soft delete (isDeleted = true) tidak pernah ditampilkan.
   async findPublic(user?: AuthUser): Promise<TemplateRecord[]> {
     if (!user) {
       return this.prisma.db.orm.public.Templates.where((t) =>
@@ -229,6 +228,11 @@ export class TemplatesService {
     // Hanya Super Admin yang boleh mengubah status dan accessLevel.
     // ownerId tidak pernah diterima dari body.
     if (isSuperAdmin) {
+      if (dto.status === 'published' && existing.ownerId) {
+        throw new ForbiddenException(
+          'Template milik Admin bersifat eksklusif dan tidak bisa di-publish',
+        );
+      }
       if (dto.status !== undefined) updateData.status = dto.status;
       if (dto.accessLevel !== undefined) {
         updateData.accessLevel = dto.accessLevel;
@@ -263,8 +267,6 @@ export class TemplatesService {
       );
     }
 
-    // Hanya template draft yang boleh dihapus, untuk semua role.
-    // Template published/disabled disembunyikan dengan mengubah status ke disabled.
     if (existing.status !== 'draft') {
       throw new ForbiddenException(
         isSuperAdmin
@@ -273,9 +275,6 @@ export class TemplatesService {
       );
     }
 
-    // Soft delete: baris tidak dihapus dari database, hanya ditandai terhapus.
-    // Foto galeri yang memakai template ini tetap aman (relasi foreign key tidak putus),
-    // jadi file background juga dibiarkan.
     const now = new Date();
     const deleted = await this.prisma.db.orm.public.Templates.where({
       id,
@@ -287,8 +286,6 @@ export class TemplatesService {
     return { message: `Template ${id} berhasil dihapus` };
   }
 
-  // Ambil template berdasarkan id. Template yang tidak ada atau sudah
-  // di-soft delete dianggap tidak ditemukan (404).
   private async findExistingById(id: string): Promise<TemplateRecord> {
     const template = await this.prisma.db.orm.public.Templates.whereUnique({
       id,

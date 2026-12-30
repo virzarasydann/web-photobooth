@@ -20,7 +20,6 @@ const route = useRoute()
 const form = reactive({ email: '', password: '' })
 const { loading, errorMessage, submit } = useFormSubmit()
 
-// Error login lebih diutamakan daripada pesan dari ?pesan=...
 const alert = computed(() => {
   if (errorMessage.value) {
     return { text: errorMessage.value, variant: 'error' }
@@ -33,8 +32,6 @@ const alert = computed(() => {
   )
 })
 
-// Kembali ke halaman yang tadi dituju (kalau role-nya boleh),
-// kalau tidak ada → halaman utama sesuai role.
 function getRedirectTarget(role) {
   const redirect = route.query.redirect
   const isInternalPath =

@@ -1,5 +1,4 @@
 <script setup>
-// Tombol kirim form auth: otomatis disabled & "Memproses..." saat loading.
 defineProps({
   label: { type: String, required: true },
   loading: { type: Boolean, default: false },

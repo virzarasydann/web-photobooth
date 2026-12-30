@@ -352,17 +352,43 @@ describe('TemplatesService', () => {
     expect(updated.accessLevel).toBe('user');
   });
 
-  it('super admin can publish, disable, and change accessLevel on any template', async () => {
-    const { prisma } = createMockPrisma([makeTemplate(adminADraft)]);
+  it('super admin can publish and change accessLevel on own template (null ownerId)', async () => {
+    const ownDraft = makeTemplate({
+      id: '00000000-0000-4000-8000-000000000006',
+      name: 'Resmi Draft',
+      status: 'draft',
+      accessLevel: 'user',
+      ownerId: null,
+    });
+    const { prisma } = createMockPrisma([ownDraft]);
     const service = new TemplatesService(prisma);
 
     const published = await service.update(
-      adminADraft.id,
+      ownDraft.id,
       { status: 'published', accessLevel: 'guest' },
       superAdmin,
     );
     expect(published.status).toBe('published');
     expect(published.accessLevel).toBe('guest');
+  });
+
+  it('super admin cannot publish an admin template because it is exclusive', async () => {
+    const { prisma, store } = createMockPrisma([makeTemplate(adminADraft)]);
+    const service = new TemplatesService(prisma);
+
+    await expect(
+      service.update(adminADraft.id, { status: 'published' }, superAdmin),
+    ).rejects.toThrow(ForbiddenException);
+    await expect(
+      service.update(adminADraft.id, { status: 'published' }, superAdmin),
+    ).rejects.toThrow('eksklusif');
+
+    expect(store.find((t) => t.id === adminADraft.id)?.status).toBe('draft');
+  });
+
+  it('super admin can still disable an admin template', async () => {
+    const { prisma } = createMockPrisma([makeTemplate(adminADraft)]);
+    const service = new TemplatesService(prisma);
 
     const disabled = await service.update(
       adminADraft.id,
@@ -373,7 +399,6 @@ describe('TemplatesService', () => {
   });
 
   it('admin soft deletes own draft: row and background file stay, only isDeleted/deletedAt change', async () => {
-    // File background asli dibuat supaya bisa dicek tidak ikut terhapus.
     const filename = `test-soft-delete-${Date.now()}.png`;
     const dir = join(process.cwd(), 'uploads', 'templates');
     fs.mkdirSync(dir, { recursive: true });
@@ -462,7 +487,6 @@ describe('TemplatesService', () => {
       isDeleted: true,
       deletedAt: new Date('2026-12-20T00:00:00Z'),
     });
-    // Jaga-jaga untuk data lama: baris published yang sudah terhapus juga disembunyikan.
     const deletedGuest = makeTemplate({
       id: '00000000-0000-4000-8000-000000000007',
       name: 'Guest Terhapus',

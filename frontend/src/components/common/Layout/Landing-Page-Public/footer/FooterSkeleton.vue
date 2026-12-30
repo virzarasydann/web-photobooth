@@ -1,7 +1,4 @@
-<script setup>
-// Footer berlatar gelap, jadi kotak skeleton memakai putih transparan
-// (bukan SkeletonBox yang warnanya untuk latar terang).
-</script>
+<script setup></script>
 
 <template>
   <div role="status" aria-busy="true">
@@ -10,7 +7,6 @@
     <div
       class="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.6fr_1fr_1fr] md:gap-12"
     >
-      <!-- Logo + deskripsi -->
       <div class="col-span-2 md:col-span-1">
         <div
           class="mb-4 h-12 w-12 animate-pulse rounded-full bg-white/15"
@@ -26,7 +22,6 @@
         ></div>
       </div>
 
-      <!-- Menu -->
       <div>
         <div
           class="mb-4 h-4 w-16 animate-pulse rounded-full bg-white/15"
@@ -38,7 +33,6 @@
         ></div>
       </div>
 
-      <!-- Kontak -->
       <div>
         <div
           class="mb-4 h-4 w-16 animate-pulse rounded-full bg-white/15"

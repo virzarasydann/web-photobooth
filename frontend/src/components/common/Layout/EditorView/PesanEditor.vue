@@ -1,7 +1,4 @@
 <script setup>
-// Pesan hasil simpan / hapus.
-// Pembungkusnya selalu ada dengan aria-live, supaya
-// pembaca layar ikut membacakan pesan yang baru muncul.
 defineProps({
   teks: {
     type: String,

@@ -80,6 +80,37 @@ describe('CreateTemplateDto ValidationPipe', () => {
     ).rejects.toThrow();
   });
 
+  it('only accepts rect or circle as slot shape', async () => {
+    const buatPayload = (shape: string) => ({
+      name: 'Cek Bentuk',
+      slot: '1',
+      slotConfigs: JSON.stringify([
+        { slotIndex: 1, shape, x: 0, y: 0, width: 100, height: 100 },
+      ]),
+    });
+
+    await expect(
+      pipe.transform(buatPayload('segitiga'), {
+        type: 'body',
+        metatype: CreateTemplateDto,
+      }),
+    ).rejects.toMatchObject({
+      response: {
+        message: expect.arrayContaining([
+          expect.stringContaining('Bentuk slot harus rect atau circle'),
+        ]),
+      },
+    });
+
+    for (const shape of ['rect', 'circle']) {
+      const result = (await pipe.transform(buatPayload(shape), {
+        type: 'body',
+        metatype: CreateTemplateDto,
+      })) as CreateTemplateDto;
+      expect(result.slotConfigs[0].shape).toBe(shape);
+    }
+  });
+
   it('preserves slotConfigs in UpdateTemplateDto multipart payload', async () => {
     const raw = {
       isOverlay: 'true',

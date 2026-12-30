@@ -3,7 +3,6 @@ import AppButton from '@/components/common/button/AppButton.vue'
 import IkonSvg from '@/components/common/IkonSvg.vue'
 import PaketFitur from './PaketFitur.vue'
 
-// fitur: daftar teks keunggulan paket (dari JSON)
 defineProps({
   populer: Boolean,
   ikon: String,

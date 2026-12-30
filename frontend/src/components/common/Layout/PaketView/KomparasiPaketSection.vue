@@ -5,9 +5,6 @@ import { useAmbilData } from '@/utils/ambilData.js'
 import StatusData from '@/components/common/StatusData.vue'
 import KomparasiPaketSkeleton from './KomparasiPaketSkeleton.vue'
 
-// Nama kolom diambil dari deskripsi-paket.json, jadi kalau
-// admin mengganti nama paket, tabel ini ikut berubah.
-// Isi barisnya ada di komparasi-paket.json
 const {
   data,
   loading: memuatTabel,

@@ -1,5 +1,4 @@
 <script setup>
-// Ini dipakai oleh tombol geser (toggle) Aktif / Non Aktif
 import '@/assets/role/style.css'
 import TombolEditor from './TombolEditor.vue'
 
@@ -12,7 +11,6 @@ defineProps({
 
 const emit = defineEmits(['preview', 'hapus'])
 
-// Judul kolom. tengah = teksnya rata tengah
 const daftarKolom = [
   { judul: 'No' },
   { judul: 'Gambar' },

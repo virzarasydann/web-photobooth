@@ -1,6 +1,5 @@
 import { ROLE_HOME } from '@/config/authConfig.js'
 
-// Semua urusan token (simpan, ambil, hapus, baca isi) ada di file ini.
 const TOKEN_KEY = 'access_token'
 
 export function saveToken(token) {
@@ -15,7 +14,6 @@ export function removeToken() {
   localStorage.removeItem(TOKEN_KEY)
 }
 
-// Token JWT = header.payload.signature. Payload berisi { sub, role, exp }.
 export function getTokenPayload() {
   const token = getToken()
   if (!token) return null
@@ -35,7 +33,6 @@ export function isTokenExpired() {
   const payload = getTokenPayload()
   if (!payload) return true
   if (!payload.exp) return false
-  // exp dalam detik, Date.now() dalam milidetik
   return payload.exp * 1000 <= Date.now()
 }
 
