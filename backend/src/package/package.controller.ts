@@ -28,7 +28,13 @@ export class PackageController {
 
   @Public()
   @Get()
-  async findAll(): Promise<{ message: string; data: Package[] }> {
+  findPublic(): Promise<{ message: string; data: Package[] }> {
+    return this.packageService.findPublic();
+  }
+
+  @Get('manage')
+  @Roles(ROLE.SUPER_ADMIN)
+  findAll(): Promise<{ message: string; data: Package[] }> {
     return this.packageService.findAll();
   }
 

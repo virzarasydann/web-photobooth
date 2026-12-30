@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { container } from '@/utils/container.js'
 import { useAmbilData } from '@/utils/ambilData.js'
+import { usePaketAktif } from '@/utils/usePaketAktif.js'
+import { formatHarga } from '@/utils/packagesApi.js'
 import StatusData from '@/components/common/StatusData.vue'
 import KomparasiPaketSkeleton from './KomparasiPaketSkeleton.vue'
 
@@ -13,11 +15,11 @@ const {
 } = useAmbilData('/DataSource/paket/komparasi-paket.json')
 
 const {
-  data: dataPaket,
+  paket: dataPaket,
   loading: memuatPaket,
   error: errorPaket,
   muat: muatPaket,
-} = useAmbilData('/DataSource/paket/deskripsi-paket.json')
+} = usePaketAktif()
 
 const loading = computed(
   () => memuatTabel.value || memuatPaket.value,
@@ -25,7 +27,27 @@ const loading = computed(
 const error = computed(
   () => errorTabel.value || errorPaket.value,
 )
-const kosong = computed(() => !data.value?.baris?.length)
+const kosong = computed(
+  () =>
+    !data.value?.baris?.length || !dataPaket.value.length,
+)
+
+const baris = computed(() => [
+  {
+    fitur: 'Harga',
+    nilai: dataPaket.value.map((paket) =>
+      [formatHarga(paket.harga), paket.satuan]
+        .filter(Boolean)
+        .join(' '),
+    ),
+  },
+  ...(data.value?.baris ?? []).map((item) => ({
+    fitur: item.fitur,
+    nilai: dataPaket.value.map(
+      (paket) => item.nilai?.[paket.name] ?? '-',
+    ),
+  })),
+])
 
 function muatUlang() {
   muatTabel()
@@ -79,17 +101,17 @@ function muatUlang() {
             </thead>
             <tbody>
               <tr
-                v-for="baris in data.baris"
-                :key="baris.fitur"
+                v-for="item in baris"
+                :key="item.fitur"
                 class="border-t border-[#eef2f0]"
               >
                 <td
                   class="px-5 py-4 font-medium text-[#153A2B]"
                 >
-                  {{ baris.fitur }}
+                  {{ item.fitur }}
                 </td>
                 <td
-                  v-for="(nilai, urutan) in baris.nilai"
+                  v-for="(nilai, urutan) in item.nilai"
                   :key="urutan"
                   class="px-5 py-4 text-center text-[#5b6b64]"
                 >

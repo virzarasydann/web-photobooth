@@ -119,6 +119,9 @@ namespace public {
     harga       Int
     satuan      String(storage: varchar, length: 50)?
     catatan     String?
+    label       String(storage: varchar, length: 50)?
+    ikon        String(storage: varchar, length: 30)  @default("kamera")
+    fitur       Jsonb                                 @default(json`[]`)
 
     @@check(expression: sql`(harga >= 0)`, map: "package_harga_check")
     @@map("package")

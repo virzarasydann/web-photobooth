@@ -1,0 +1,202 @@
+[
+  {
+    "id": "column.public.package.fitur",
+    "label": "Add column \"fitur\" to \"package\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "fitur",
+        "table": "package"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"fitur\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "package",
+          "fitur"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"fitur\" on \"package\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"fitur\"",
+        "sql": "ALTER TABLE \"public\".\"package\" ADD COLUMN \"fitur\" jsonb DEFAULT '[]'::jsonb NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"fitur\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "package",
+          "fitur"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"fitur\" on \"package\""
+        }
+      },
+      {
+        "description": "verify column \"fitur\" has type \"jsonb\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "package",
+          "fitur",
+          "jsonb"
+        ]
+      },
+      {
+        "description": "verify column \"fitur\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "package",
+          "fitur",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.package.ikon",
+    "label": "Add column \"ikon\" to \"package\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "ikon",
+        "table": "package"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"ikon\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "package",
+          "ikon"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"ikon\" on \"package\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"ikon\"",
+        "sql": "ALTER TABLE \"public\".\"package\" ADD COLUMN \"ikon\" character varying(30) DEFAULT 'kamera' NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"ikon\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "package",
+          "ikon"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"ikon\" on \"package\""
+        }
+      },
+      {
+        "description": "verify column \"ikon\" has type \"character varying(30)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "package",
+          "ikon",
+          "character varying(30)"
+        ]
+      },
+      {
+        "description": "verify column \"ikon\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "package",
+          "ikon",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.package.label",
+    "label": "Add column \"label\" to \"package\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "label",
+        "table": "package"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"label\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "package",
+          "label"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"label\" on \"package\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"label\"",
+        "sql": "ALTER TABLE \"public\".\"package\" ADD COLUMN \"label\" character varying(50)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"label\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "package",
+          "label"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"label\" on \"package\""
+        }
+      },
+      {
+        "description": "verify column \"label\" has type \"character varying(50)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "package",
+          "label",
+          "character varying(50)"
+        ]
+      }
+    ]
+  }
+]

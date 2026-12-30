@@ -23,7 +23,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'be6f250dae8d8604e16016f5a6690ba932d952b09e82b520109e413ccedf3703'>;
+  StorageHashBase<'0a6c62cee4c74f3a3a252b550143efee2c0ecf90b9a4db2e1b905075c4ab9d56'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -386,8 +386,11 @@ export namespace Models {
   export type public_Package = {
     catatan: FieldOutputTypes['public']['Package']['catatan'];
     description: FieldOutputTypes['public']['Package']['description'];
+    fitur: FieldOutputTypes['public']['Package']['fitur'];
     harga: FieldOutputTypes['public']['Package']['harga'];
     id: FieldOutputTypes['public']['Package']['id'];
+    ikon: FieldOutputTypes['public']['Package']['ikon'];
+    label: FieldOutputTypes['public']['Package']['label'];
     name: FieldOutputTypes['public']['Package']['name'];
     populer: FieldOutputTypes['public']['Package']['populer'];
     satuan: FieldOutputTypes['public']['Package']['satuan'];
@@ -810,6 +813,16 @@ type ContractBase = Omit<
                   readonly nullable: true;
                   readonly many: false;
                 };
+                readonly fitur: {
+                  readonly dataType: 'pg/jsonb';
+                  readonly codecId: 'pg/jsonb@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/jsonb@1', readonly []>;
+                  };
+                  readonly many: false;
+                };
                 readonly harga: {
                   readonly dataType: 'pg/int4';
                   readonly codecId: 'pg/int4@1';
@@ -824,6 +837,24 @@ type ContractBase = Omit<
                     readonly kind: 'function';
                     readonly expression: 'gen_random_uuid()';
                   };
+                  readonly many: false;
+                };
+                readonly ikon: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'sql/varchar@1', 'kamera'>;
+                  };
+                  readonly typeParams: { readonly length: 30 };
+                  readonly many: false;
+                };
+                readonly label: {
+                  readonly dataType: 'pg/varchar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly nullable: true;
+                  readonly typeParams: { readonly length: 50 };
                   readonly many: false;
                 };
                 readonly name: {
@@ -1575,6 +1606,10 @@ type ContractBase = Omit<
                 readonly nullable: true;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly fitur: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/jsonb@1' };
+              };
               readonly harga: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -1582,6 +1617,22 @@ type ContractBase = Omit<
               readonly id: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly ikon: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 30 };
+                };
+              };
+              readonly label: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'sql/varchar@1';
+                  readonly typeParams: { readonly length: 50 };
+                };
               };
               readonly name: {
                 readonly nullable: false;
@@ -1619,8 +1670,11 @@ type ContractBase = Omit<
               readonly fields: {
                 readonly catatan: { readonly column: 'catatan' };
                 readonly description: { readonly column: 'description' };
+                readonly fitur: { readonly column: 'fitur' };
                 readonly harga: { readonly column: 'harga' };
                 readonly id: { readonly column: 'id' };
+                readonly ikon: { readonly column: 'ikon' };
+                readonly label: { readonly column: 'label' };
                 readonly name: { readonly column: 'name' };
                 readonly populer: { readonly column: 'populer' };
                 readonly satuan: { readonly column: 'satuan' };

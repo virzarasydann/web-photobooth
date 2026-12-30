@@ -2,6 +2,8 @@
 import { computed } from 'vue'
 import { container } from '@/utils/container.js'
 import { useAmbilData } from '@/utils/ambilData.js'
+import { usePaketAktif } from '@/utils/usePaketAktif.js'
+import { formatHarga } from '@/utils/packagesApi.js'
 import StatusData from '@/components/common/StatusData.vue'
 import KategoriPaketView from './KategoriPaketView.vue'
 import PaketCardView from './PaketCardView.vue'
@@ -15,11 +17,11 @@ const {
 } = useAmbilData('/DataSource/paket/paket-halaman.json')
 
 const {
-  data: dataPaket,
+  paket: dataPaket,
   loading: memuatPaket,
   error: errorPaket,
   muat: muatPaket,
-} = useAmbilData('/DataSource/paket/deskripsi-paket.json')
+} = usePaketAktif()
 
 const loading = computed(
   () => memuatHalaman.value || memuatPaket.value,
@@ -74,12 +76,14 @@ function muatUlang() {
             :label="paket.label"
             :nama="paket.name"
             :deskripsi="paket.description"
-            :harga="paket.harga"
+            :harga="formatHarga(paket.harga)"
             :satuan="paket.satuan"
             :catatan="paket.catatan"
-            :tombol="paket.tombol"
-            :href="paket.href"
-            :fitur="paket.fitur"
+            tombol="Hubungi Kami"
+            to="/register"
+            :fitur="
+              Array.isArray(paket.fitur) ? paket.fitur : []
+            "
           />
         </div>
       </template>

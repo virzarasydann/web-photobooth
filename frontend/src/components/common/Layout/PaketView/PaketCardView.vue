@@ -13,6 +13,7 @@ defineProps({
   satuan: String,
   catatan: String,
   tombol: String,
+  to: [String, Object],
   href: String,
   fitur: Array,
 })
@@ -88,6 +89,7 @@ defineProps({
     <div class="mt-auto pt-6">
       <AppButton
         :variant="populer ? 'primary' : 'outline'"
+        :to="to"
         :href="href"
         class="w-full"
       >
