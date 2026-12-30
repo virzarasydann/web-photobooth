@@ -1,6 +1,9 @@
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsEnum,
+  IsIn,
   IsInt,
   IsNotEmpty,
   IsOptional,
@@ -13,6 +16,21 @@ export enum StatusData {
   AKTIF = 'AKTIF',
   NON_AKTIF = 'NON_AKTIF',
 }
+
+export const PACKAGE_ICONS = [
+  'kamera',
+  'berdua',
+  'ramai',
+  'printer',
+  'palet',
+  'kuas',
+  'pengguna',
+  'video',
+  'jam',
+  'chat',
+  'unduh',
+  'centang',
+] as const;
 
 export class CreatePackageDto {
   @IsString({ message: 'Nama paket harus berupa teks' })
@@ -47,4 +65,23 @@ export class CreatePackageDto {
   @IsOptional()
   @IsString({ message: 'Catatan harus berupa teks' })
   catatan?: string;
+
+  @IsOptional()
+  @IsString({ message: 'Label harus berupa teks' })
+  @MaxLength(50, { message: 'Label maksimal 50 karakter' })
+  label?: string;
+
+  @IsOptional()
+  @IsIn(PACKAGE_ICONS, { message: 'Ikon paket tidak dikenal' })
+  ikon?: string;
+
+  @IsOptional()
+  @IsArray({ message: 'Fitur harus berupa daftar teks' })
+  @ArrayMaxSize(8, { message: 'Fitur maksimal 8 poin' })
+  @IsString({ each: true, message: 'Setiap fitur harus berupa teks' })
+  @MaxLength(150, {
+    each: true,
+    message: 'Setiap fitur maksimal 150 karakter',
+  })
+  fitur?: string[];
 }
