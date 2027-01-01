@@ -228,11 +228,6 @@ export class TemplatesService {
     // Hanya Super Admin yang boleh mengubah status dan accessLevel.
     // ownerId tidak pernah diterima dari body.
     if (isSuperAdmin) {
-      if (dto.status === 'published' && existing.ownerId) {
-        throw new ForbiddenException(
-          'Template milik Admin bersifat eksklusif dan tidak bisa di-publish',
-        );
-      }
       if (dto.status !== undefined) updateData.status = dto.status;
       if (dto.accessLevel !== undefined) {
         updateData.accessLevel = dto.accessLevel;

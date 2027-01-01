@@ -216,9 +216,7 @@
                 class="mt-1 w-full rounded-lg border-2 border-[#dce8e2] bg-white px-3 py-2 text-sm font-normal outline-none focus:border-[#153A2B]"
               >
                 <option value="draft">Draft</option>
-                <option v-if="!editingOwnerId" value="published">
-                  Published
-                </option>
+                <option value="published">Published</option>
                 <option value="disabled">Disabled</option>
               </select>
             </label>
@@ -400,9 +398,7 @@
                   class="rounded-lg border-2 border-[#dce8e2] bg-white px-2 py-1 text-xs font-semibold outline-none focus:border-[#153A2B]"
                 >
                   <option value="draft">draft</option>
-                  <option v-if="!item.ownerId" value="published">
-                    published
-                  </option>
+                  <option value="published">published</option>
                   <option value="disabled">disabled</option>
                 </select>
                 <span v-else class="text-xs font-semibold uppercase">
@@ -519,7 +515,6 @@ const sedangMemuatDaftar = ref(true)
 const errorDaftar = ref('')
 
 const editingId = ref(null)
-const editingOwnerId = ref(null)
 const editingBackgroundUrl = ref('')
 const isBackgroundLoaded = ref(false)
 const templateName = ref('')
@@ -1085,7 +1080,6 @@ const mulaiEditTemplate = (item) => {
   revokePreviewObjectUrl()
   const loadGen = ++editLoadGen
   editingId.value = item.id
-  editingOwnerId.value = item.ownerId ?? null
   editingBackgroundUrl.value =
     item.rawBackgroundUrl || item.backgroundUrl || ''
   fileGambar = null
@@ -1119,7 +1113,6 @@ const batalEdit = () => {
   bgPixelData = null
   editLoadGen += 1
   editingId.value = null
-  editingOwnerId.value = null
   editingBackgroundUrl.value = ''
   fileGambar = null
   templateName.value = ''

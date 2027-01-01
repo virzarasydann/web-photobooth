@@ -372,22 +372,28 @@ describe('TemplatesService', () => {
     expect(published.accessLevel).toBe('guest');
   });
 
-  it('super admin cannot publish an admin template because it is exclusive', async () => {
-    const { prisma, store } = createMockPrisma([makeTemplate(adminADraft)]);
+  it('super admin can publish an admin template and users can then see it', async () => {
+    const { prisma } = createMockPrisma([makeTemplate(adminADraft)]);
     const service = new TemplatesService(prisma);
 
-    await expect(
-      service.update(adminADraft.id, { status: 'published' }, superAdmin),
-    ).rejects.toThrow(ForbiddenException);
-    await expect(
-      service.update(adminADraft.id, { status: 'published' }, superAdmin),
-    ).rejects.toThrow('eksklusif');
+    expect(await service.findPublic(normalUser)).toEqual([]);
 
-    expect(store.find((t) => t.id === adminADraft.id)?.status).toBe('draft');
+    const published = await service.update(
+      adminADraft.id,
+      { status: 'published' },
+      superAdmin,
+    );
+    expect(published.status).toBe('published');
+    expect(published.ownerId).toBe(adminA.id);
+
+    const visible = await service.findPublic(normalUser);
+    expect(visible.map((t) => t.id)).toEqual([adminADraft.id]);
   });
 
-  it('super admin can still disable an admin template', async () => {
-    const { prisma } = createMockPrisma([makeTemplate(adminADraft)]);
+  it('super admin can disable a published admin template and users no longer see it', async () => {
+    const { prisma } = createMockPrisma([
+      makeTemplate({ ...adminADraft, status: 'published' }),
+    ]);
     const service = new TemplatesService(prisma);
 
     const disabled = await service.update(
@@ -396,6 +402,7 @@ describe('TemplatesService', () => {
       superAdmin,
     );
     expect(disabled.status).toBe('disabled');
+    expect(await service.findPublic(normalUser)).toEqual([]);
   });
 
   it('admin soft deletes own draft: row and background file stay, only isDeleted/deletedAt change', async () => {
